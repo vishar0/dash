@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vish dash</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff;
+    --text: #191919;
+    --muted: #666666;
+    --line: #e6e6e6;
+    --none: #efefef;
+    --some: #84b9f3;
+    --met: #1b64be;
+    --future: transparent;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #191919;
+      --text: #efefef;
+      --muted: #9c9c9c;
+      --line: #2c2c2c;
+      --none: #2c2c2c;
+      --some: #1757ac;
+      --met: #519ced;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 20px 80px; }
+  header h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  header p { color: var(--muted); margin: 2px 0 0; font-size: 13px; }
+  .goal { border-top: 1px solid var(--line); margin-top: 32px; padding-top: 24px; }
+  .goal h2 { font-size: 16px; font-weight: 600; margin: 0; }
+  .stats { color: var(--muted); font-size: 14px; margin: 4px 0 16px; font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--text); font-weight: 600; }
+  .grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 14px); gap: 4px; width: max-content; }
+  .cell { width: 14px; height: 14px; border-radius: 3px; background: var(--none); }
+  .cell.some { background: var(--some); }
+  .cell.met { background: var(--met); }
+  .cell.future { background: var(--future); outline: 1px solid var(--line); outline-offset: -1px; }
+  .months { display: flex; color: var(--muted); font-size: 11px; margin-bottom: 4px; height: 14px; position: relative; }
+  .months span { position: absolute; }
+  .legend { display: flex; gap: 14px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 12px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .tip {
+    position: fixed; pointer-events: none; background: var(--text); color: var(--bg);
+    font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; display: none;
+  }
+  .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>vish dash</h1>
+    <p id="period"></p>
+  </header>
+  <div id="goals"></div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+// One entry per goal. Write each goal's sentence in `title`.
+// Each data file has { sessions: [{ date: "YYYY-MM-DD", durationMinutes }] }.
+const GOALS = [
+  { name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
+];
+
+const DAY = 864e5;
+const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const fmtDay = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const q = Math.floor(today.getMonth() / 3);
+const qStart = new Date(today.getFullYear(), q * 3, 1);
+const qEnd = new Date(today.getFullYear(), q * 3 + 3, 0);
+document.getElementById("period").textContent = `Q${q + 1} ${today.getFullYear()}`;
+
+const tip = document.getElementById("tip");
+
+async function render(goal) {
+  const res = await fetch(goal.file, { cache: "no-store" });
+  const data = await res.json();
+  const mins = {};
+  for (const s of data.sessions) mins[s.date] = (mins[s.date] || 0) + s.durationMinutes;
+  const m = d => mins[iso(d)] || 0;
+
+  // Numbers: this week (Mon to today), last 30 days, this quarter.
+  const weekStart = addDays(today, -((today.getDay() + 6) % 7));
+  let weekMet = 0, weekDays = 0;
+  for (let d = weekStart; d <= today; d = addDays(d, 1)) { weekDays++; if (m(d) >= goal.floor) weekMet++; }
+  let met30 = 0;
+  for (let i = 0; i < 30; i++) if (m(addDays(today, -i)) >= goal.floor) met30++;
+  let qMins = 0;
+  for (let d = qStart; d <= today; d = addDays(d, 1)) qMins += m(d);
+
+  const el = document.createElement("section");
+  el.className = "goal";
+  el.innerHTML = `
+    <h2>${goal.title || goal.name}</h2>
+    <div class="stats">
+      This week <b>${weekMet}/${weekDays}</b> days ·
+      Last 30 days <b>${Math.round(met30 / 30 * 100)}%</b> ·
+      This quarter <b>${(qMins / 60).toFixed(1)} h</b>
+    </div>
+    <div class="months"></div>
+    <div class="grid" role="img" aria-label="${goal.name}: one square per day this quarter"></div>
+    <div class="legend">
+      <span><i style="background:var(--none)"></i>none</span>
+      <span><i style="background:var(--some)"></i>under ${goal.floor} min</span>
+      <span><i style="background:var(--met)"></i>${goal.floor}+ min</span>
+    </div>
+    ${data.isSample ? '<div class="note">Sample data until the first Apple Health sync.</div>' : ""}`;
+
+  // Grid: columns are Mon-Sun weeks covering the quarter.
+  const grid = el.querySelector(".grid"), months = el.querySelector(".months");
+  const gridStart = addDays(qStart, -((qStart.getDay() + 6) % 7));
+  let col = 0;
+  for (let d = gridStart; d <= qEnd; d = addDays(d, 1)) {
+    const c = document.createElement("div");
+    c.className = "cell";
+    if (d < qStart) { c.style.visibility = "hidden"; }
+    else if (d > today) { c.classList.add("future"); }
+    else {
+      const v = m(d);
+      if (v >= goal.floor) c.classList.add("met"); else if (v > 0) c.classList.add("some");
+      const label = `${fmtDay(d)} · ${Math.round(v)} min`;
+      c.setAttribute("aria-label", label);
+      c.addEventListener("mouseenter", e => { tip.textContent = label; tip.style.display = "block"; });
+      c.addEventListener("mousemove", e => { tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY - 28 + "px"; });
+      c.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+    }
+    if (d.getDate() === 1 && d >= qStart) {
+      const s = document.createElement("span");
+      s.textContent = d.toLocaleDateString(undefined, { month: "short" });
+      s.style.left = col * 18 + "px";
+      months.appendChild(s);
+    }
+    grid.appendChild(c);
+    if (d.getDay() === 0) col++;
+  }
+  return el;
+}
+
+(async () => {
+  const root = document.getElementById("goals");
+  for (const g of GOALS) root.appendChild(await render(g));
+})();
+</script>
+</body>
+</html>

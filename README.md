@@ -2,14 +2,15 @@
 
 A calm, local-first personal practice dashboard for 2027 Q1 — starting with **Meditation** (30 min/day floor, split however you like).
 
-Built on an extensible module schema (`src/types/modules.ts`) so Mobility, Nutrition (MFP), Writing, Reading, and Presence guardrails can plug in later without rewriting the core app.
+Each goal is one entry in `GOALS` plus one data file.
 
-## Local Development
+## Layout
 
-```bash
-npm install
-npm run dev
-```
+- `public/index.html`: the whole dashboard, plain HTML and JS. Goals are listed in `GOALS` at the top of its script.
+- `public/data/*.json`: one data file per goal.
+- `scripts/`: Apple Health import (manual) and Shortcut ingest (automatic).
+
+Preview locally: `cd public && python3 -m http.server`.
 
 ## Loading Apple Health Data
 
@@ -28,17 +29,30 @@ Optional flags:
 
 This parses `HKCategoryTypeIdentifierMindfulSession`, deduplicates overlapping multi-app records, and writes `public/data/meditation.json`. Commit and push to update the live site.
 
-### Option 2: In-browser import (zero upload)
+### Option 2: Automatic iPhone sync (recommended)
 
-Click **Apple Health** in the top bar and drop `export.xml` (unzipped) or a `meditation.json` / Health Auto Export JSON file. Everything parses locally in your browser via chunked streaming.
+An iOS Shortcut runs after every sit and sends the last 7 days of Mindful Minutes to GitHub. The deploy workflow (`health-sync` dispatch) merges them with `scripts/ingest_shortcut.py`, commits `public/data/meditation.json` and redeploys. Re-sending the same days is harmless: overlapping records are deduplicated.
 
-### Option 3: Automated iPhone sync (optional later)
+**One-time setup**
 
-Use the **Health Auto Export** iOS app (or an iOS Shortcut) to export `mindful_minutes` JSON and commit it to `public/data/meditation.json` via the GitHub Contents API — each commit automatically rebuilds GitHub Pages.
+1. Create a fine-grained GitHub token at github.com/settings/personal-access-tokens: only the `vishar0/dash` repo, permission **Contents: Read and write**, longest expiry.
+2. On the iPhone, in Shortcuts, make a shortcut named **Sync Meditation**:
+   1. **Find Health Samples** where Type is *Mindful Minutes* and Start Date *is in the last 7 days*.
+   2. **Repeat with Each** sample:
+      - **Format Date** (Start Date of Repeat Item), Date Format *ISO 8601*, include time.
+      - **Format Date** (End Date of Repeat Item), *ISO 8601*, include time.
+      - **Dictionary**: `start` = first formatted date, `end` = second formatted date, `source` = Source of Repeat Item.
+   3. After the repeat, **Get Contents of URL**:
+      - URL `https://api.github.com/repos/vishar0/dash/dispatches`, Method **POST**
+      - Headers: `Authorization` = `Bearer <token>`, `Accept` = `application/vnd.github+json`
+      - Request Body **JSON**: `event_type` (Text) = `health-sync`; `client_payload` (Dictionary) containing `sessions` = *Repeat Results*.
+3. In Shortcuts, open **Automation**, add **App** → *Is Closed* → your meditation app(s) (Waking Up, Insight Timer, Mindfulness, ...) → **Run Immediately** → run *Sync Meditation*. Optionally add a daily **Time of Day** automation as a backstop.
+
+Health data is only readable while the phone is unlocked, which is why closing the meditation app is a better trigger than a fixed time.
 
 ## Hosting on GitHub Pages (`vishar0.github.io/dash` or `vish-da.sh`)
 
-`vite.config.ts` uses `base: './'`, so the same build works on both a project subpath and a custom root domain:
+Paths are relative, so the same page works on both a project subpath and a custom root domain:
 
 1. Create a repo named `dash` under `vishar0` and push this folder to `main`.
 2. In GitHub repo **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
