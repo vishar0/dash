@@ -164,7 +164,7 @@
     </span></div>
   </header>
   <div class="controls">
-    <div class="folds"><button id="collapse-all">Collapse all</button><span class="sep">·</span><button id="expand-all">Expand all</button></div>
+    <div class="folds"><button id="fold-all">Collapse all</button></div>
     <div class="ranges" id="ranges" role="group" aria-label="Period"></div>
   </div>
   <div id="goals"></div>
@@ -672,11 +672,10 @@ function collapsible(el, goal, brief) {
   });
   return el;
 }
-// Collapse all / Expand all: each is dimmed when there is nothing left to do.
+// One toggle: "Collapse all" while any card is open, otherwise "Expand all".
 function updateFoldAll() {
-  const cards = [...document.querySelectorAll(".goal")];
-  document.getElementById("collapse-all").disabled = cards.every(el => el.classList.contains("collapsed"));
-  document.getElementById("expand-all").disabled = cards.every(el => !el.classList.contains("collapsed"));
+  const anyOpen = [...document.querySelectorAll(".goal")].some(el => !el.classList.contains("collapsed"));
+  document.getElementById("fold-all").textContent = anyOpen ? "Collapse all" : "Expand all";
 }
 function setAll(collapse) {
   for (const el of document.querySelectorAll(".goal")) {
@@ -685,8 +684,8 @@ function setAll(collapse) {
   }
   saveFolds(); updateFoldAll();
 }
-document.getElementById("collapse-all").onclick = () => setAll(true);
-document.getElementById("expand-all").onclick = () => setAll(false);
+document.getElementById("fold-all").onclick = () =>
+  setAll(document.getElementById("fold-all").textContent === "Collapse all");
 
 // ---- shared period buttons ------------------------------------------------
 // One row of buttons drives every card; the choice is remembered in this browser.
