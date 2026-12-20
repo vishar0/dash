@@ -113,6 +113,9 @@
 
   .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 12px; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .legend i.dot { border-radius: 50%; width: 8px; height: 8px; }
+  .legend i.dot.on { background: var(--met); }
+  .legend i.dot.off { border: 1px solid var(--faint); }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   .summary { font-size: 13px; color: var(--muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
   .summary .prev { color: var(--faint); }
@@ -176,10 +179,12 @@ applyTheme(localStorage.getItem("dash-theme") || "auto");
 //   kind "posts":     reads the blog's Atom feed; a week counts if it has a post
 const GOALS = [
   { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
+  { kind: "winddown", name: "wind-down", title: "", file: "data/winddown.json" },
+  { kind: "sleep", name: "sleep", title: "", file: "data/sleep.json" },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
-  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
+  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -326,6 +331,98 @@ const KINDS = {
       brief: `${ytd.logged} of ${ytd.days} days logged · this week ${wk.logged} of ${wk.days}`,
     };
   },
+  // Wind-down: the morning check-in, one entry per night keyed by the evening:
+  // {"2027-01-03": {"screens": true, "journal": false}}
+  winddown(goal, data) {
+    const night = d => data.days?.[iso(d)] || {};
+    const last = addDays(today, -1);   // the last night answered is last night
+    const tally = (start, end) => {
+      let nights = 0, screens = 0, journal = 0;
+      for (let d = start; d <= end && d <= last; d = addDays(d, 1)) {
+        const n = night(d); nights++; if (n.screens) screens++; if (n.journal) journal++;
+      }
+      return { nights, screens, journal };
+    };
+    const ytd = tally(yearStart, last), wk = tally(weekStart, last), lw = tally(...lastWeek);
+    const yn = v => v == null ? "no answer" : v ? "yes" : "no";
+    const tip = d => `Night of ${fmtDay(d)} · no screens ${yn(night(d).screens)} · journaled ${yn(night(d).journal)}`;
+    return {
+      cols: 2,
+      nums: `
+        <div></div><div class="head main">No screens in bed</div><div class="head main">Journaled</div>
+        <div class="row">Since Jan 1</div>
+        <div class="val main"><b>${ytd.screens}</b><span>of ${ytd.nights} nights</span></div>
+        <div class="val main"><b>${ytd.journal}</b><span>of ${ytd.nights} nights</span></div>
+        <div class="row">This week</div>
+        <div class="val main"><b>${wk.screens}</b><span>of ${wk.nights} so far</span><div class="prev">last week ${lw.screens} of 7</div></div>
+        <div class="val main"><b>${wk.journal}</b><span>of ${wk.nights} so far</span><div class="prev">last week ${lw.journal} of 7</div></div>`,
+      line: (start, end) => { const x = tally(start, end);
+        return `<b>${x.screens}</b> of ${x.nights} nights no screens in bed · <b>${x.journal}</b> journaled`; },
+      bar: d => ({ tip: tip(d) }),
+      cell: d => night(d).screens && night(d).journal ? "met" : night(d).screens || night(d).journal ? "some" : "",
+      view(r) {
+        if (r.kind === "grid") return yearGrid(this, r.start, r.end);
+        return nightChart({ start: r.start, end: r.end, last, tip,
+          rows: [["no screens", d => night(d).screens], ["journaled", d => night(d).journal]] });
+      },
+      legend: `<span><i class="dot on"></i>yes</span><span><i class="dot off"></i>no</span>`,
+      gridLegend: `<span><i style="background:var(--some)"></i>one of the two</span>
+                   <span><i style="background:var(--met)"></i>both</span>`,
+      foot: "",
+      brief: `no screens ${ytd.screens} of ${ytd.nights} nights · journaled ${ytd.journal} · this week ${wk.screens} and ${wk.journal} of ${wk.nights}`,
+    };
+  },
+
+  // Sleep from the Watch (via Apple Health), one entry per night keyed by the evening:
+  // {"2027-01-03": {"start": "2027-01-03T23:40", "end": "2027-01-04T07:05", "asleep": 412,
+  //                 "awake": [["2027-01-04T02:10", "2027-01-04T02:25"]]}}   (asleep in minutes)
+  sleep(goal, data) {
+    const night = d => data.days?.[iso(d)] || {};
+    const t = s => new Date(s);
+    // Clock times as minutes after noon of the night's date, so 23:40 and 00:30 average sensibly.
+    const sinceNoon = (d, s) => (t(s) - new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12)) / 60000;
+    const asleepMin = n => n.asleep ?? (t(n.end) - t(n.start)) / 60000 - (n.awake || []).reduce((a, [x, y]) => a + (t(y) - t(x)) / 60000, 0);
+    const hm = m => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, "0")}m`;
+    const clock = m => new Date(2000, 0, 1, 12, Math.round(m)).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    const last = addDays(today, -1);
+    const tally = (start, end) => {
+      let n = 0, mins = 0, fell = 0, woke = 0;
+      for (let d = start; d <= end && d <= last; d = addDays(d, 1)) {
+        const x = night(d); if (!x.start) continue;
+        n++; mins += asleepMin(x); fell += sinceNoon(d, x.start); woke += sinceNoon(d, x.end);
+      }
+      return { n, asleep: mins / (n || 1), fell: fell / (n || 1), woke: woke / (n || 1) };
+    };
+    const ytd = tally(yearStart, last), wk = tally(weekStart, last), lw = tally(...lastWeek);
+    const v = (x, f) => x.n ? f(x) : "–";
+    const tip = d => { const x = night(d); if (!x.start) return `Night of ${fmtDay(d)} · no sleep data`;
+      return `Night of ${fmtDay(d)} · ${hm(asleepMin(x))} asleep · ${clock(sinceNoon(d, x.start))}–${clock(sinceNoon(d, x.end))}`
+        + ((x.awake || []).length ? ` · awake ${x.awake.length}×` : ""); };
+    return {
+      cols: 3,
+      nums: `
+        <div></div><div class="head">Asleep</div><div class="head">Fell asleep</div><div class="head">Woke up</div>
+        <div class="row">Since Jan 1</div>
+        <div class="val"><b>${v(ytd, x => hm(x.asleep))}</b><span>avg</span></div>
+        <div class="val"><b>${v(ytd, x => clock(x.fell))}</b><span>avg</span></div>
+        <div class="val"><b>${v(ytd, x => clock(x.woke))}</b><span>avg</span></div>
+        <div class="row">This week</div>
+        <div class="val"><b>${v(wk, x => hm(x.asleep))}</b><span>avg</span><div class="prev">last week ${v(lw, x => hm(x.asleep))}</div></div>
+        <div class="val"><b>${v(wk, x => clock(x.fell))}</b><span>avg</span><div class="prev">last week ${v(lw, x => clock(x.fell))}</div></div>
+        <div class="val"><b>${v(wk, x => clock(x.woke))}</b><span>avg</span><div class="prev">last week ${v(lw, x => clock(x.woke))}</div></div>`,
+      line: (start, end) => { const x = tally(start, end);
+        return x.n ? `<b>${hm(x.asleep)}</b> asleep avg · <b>${clock(x.fell)}–${clock(x.woke)}</b> · ${x.n} nights tracked` : "no sleep data"; },
+      view(r) {
+        const year = r.kind === "grid";
+        return nightChart({ start: r.start, end: r.end, last, tip,
+          sleep: { night, sinceNoon, gaps: !year, label: d => hm(asleepMin(night(d))) } });
+      },
+      legend: `<span><i style="background:var(--met)"></i>asleep (gaps are time awake)</span>`,
+      gridLegend: `<span><i style="background:var(--met)"></i>asleep</span>`,
+      foot: "",
+      brief: ytd.n ? `${hm(ytd.asleep)} asleep avg · ${clock(ytd.fell)}–${clock(ytd.woke)} · this week ${v(wk, x => hm(x.asleep))}` : "no sleep data yet",
+    };
+  },
 };
 
 // ---- daily bar chart (shared) --------------------------------------------
@@ -386,6 +483,78 @@ function bars(k, start, end) {
   });
   const wrap = document.createElement("div");
   wrap.className = "chart"; wrap.appendChild(svg);
+  return wrap;
+}
+
+// ---- night chart: one column per night -----------------------------------
+// With `sleep`, a bar from falling asleep to waking (time runs upward,
+// awake stretches cut out). With `rows`, a dot per night per row: filled yes,
+// ring no, nothing when unanswered.
+function nightChart({ start, end, last, tip, sleep, rows = [] }) {
+  const days = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+  const W = 720, L = 70, T = sleep ? 18 : 8, B = 20, RH = 16;   // room for duration labels above bars
+  const PH = sleep ? 170 : 0;
+  const H = T + PH + (sleep ? 10 : 4) + rows.length * RH + B;
+  const slot = (W - L) / days.length, bw = Math.min(40, Math.max(1, slot - (days.length > 120 ? 0.6 : 2)));
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const add = (tag, attrs, text) => {
+    const e = document.createElementNS(ns, tag);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
+    if (text != null) e.textContent = text;
+    svg.appendChild(e); return e;
+  };
+  let y = () => 0;
+  if (sleep) {
+    const { night, sinceNoon } = sleep;
+    let lo = 9 * 60, hi = 21 * 60;   // 9pm to 9am, widened to fit the data
+    for (const d of days) if (d <= last && night(d).start) {
+      lo = Math.min(lo, sinceNoon(d, night(d).start)); hi = Math.max(hi, sinceNoon(d, night(d).end));
+    }
+    lo = Math.floor(lo / 60) * 60; hi = Math.ceil(hi / 60) * 60;
+    y = m => T + PH - ((m - lo) / (hi - lo)) * PH;   // later times higher up
+    const step = hi - lo > 14 * 60 ? 180 : 120;
+    for (let m = Math.ceil(lo / step) * step; m <= hi; m += step) {
+      add("line", { x1: L, x2: W, y1: y(m), y2: y(m), stroke: "var(--line)", "stroke-width": 1 });
+      const h = (12 + m / 60) % 24;
+      add("text", { x: L - 6, y: y(m) + 4, "text-anchor": "end" }, `${h % 12 || 12}${h < 12 ? "am" : "pm"}`);
+    }
+  }
+  const rowY = i => T + PH + (sleep ? 10 : 4) + i * RH + RH / 2;
+  rows.forEach(([lab], i) => add("text", { x: L - 6, y: rowY(i) + 4, "text-anchor": "end" }, lab));
+  const dotR = Math.min(5, Math.max(1.5, slot / 2 - 1));
+  let lastLabel = -99;
+  days.forEach((d, i) => {
+    const cx = L + i * slot + slot / 2, x = cx - bw / 2;
+    if (d > last) return;
+    if (sleep && sleep.night(d).start) {
+      const { night, sinceNoon } = sleep, n = night(d);
+      const cuts = sleep.gaps ? (n.awake || []).map(([a, b]) => [sinceNoon(d, a), sinceNoon(d, b)]).sort((a, b) => a[0] - b[0]) : [];
+      let from = sinceNoon(d, n.start);
+      for (const [a, b] of [...cuts, [sinceNoon(d, n.end), null]]) {
+        const top = y(a) + (b == null ? 0 : 1), h = Math.max(1, y(from) - top), r = Math.min(2, bw / 2, h / 2);
+        add("rect", { x, y: top, width: bw, height: h, rx: r, fill: "var(--met)" });
+        if (b != null) from = b;
+      }
+      if (days.length <= 7) add("text", { x: cx, y: y(sinceNoon(d, n.end)) - 5, "text-anchor": "middle", fill: "var(--text)" }, sleep.label(d));
+    }
+    rows.forEach(([, get], j) => {
+      const v = get(d); if (v == null) return;
+      add("circle", { cx, cy: rowY(j), r: dotR, fill: v ? "var(--met)" : "none", stroke: v ? "none" : "var(--faint)", "stroke-width": 1 });
+    });
+    hover(add("rect", { x: L + i * slot, y: T, width: slot, height: H - T - B, fill: "transparent" }), tip(d));
+  });
+  days.forEach((d, i) => {
+    const first = d.getDate() === 1 || i === 0;
+    if (days.length <= 7) {
+      add("text", { x: L + i * slot + slot / 2, y: H - 4, "text-anchor": "middle" }, d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }));
+    } else if ((first || (days.length <= 31 && d.getDay() === 1)) && i - lastLabel >= 4) {
+      lastLabel = i;
+      add("text", { x: L + i * slot + slot / 2, y: H - 4, "text-anchor": "start" }, first ? `${monthName(d)}${days.length > 120 ? "" : " " + d.getDate()}` : d.getDate());
+    }
+  });
+  const wrap = document.createElement("div"); wrap.className = "chart"; wrap.appendChild(svg);
   return wrap;
 }
 
@@ -609,7 +778,7 @@ async function render(goal) {
     summary.innerHTML = `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${k.line(...r.prev)}</div>` : "");
     el.querySelector(".legend").innerHTML = r.kind === "grid" && k.gridLegend ? k.gridLegend : k.legend;
-    view.replaceChildren(r.kind === "bars" ? bars(k, r.start, r.end) : yearGrid(k, r.start, r.end));
+    view.replaceChildren(k.view ? k.view(r) : r.kind === "bars" ? bars(k, r.start, r.end) : yearGrid(k, r.start, r.end));
   };
   views.push(show); show(currentRange);
   return collapsible(el, goal, k.brief);

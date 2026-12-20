@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   repository_dispatch:
-    types: [health-sync]
+    types: [health-sync, checkin]
 
 permissions:
   contents: write
@@ -27,21 +27,26 @@ jobs:
         with:
           ref: main  # latest main, including earlier health-sync commits
 
-      - name: Ingest Health Auto Export data
+      - name: Ingest synced data
         id: ingest
         if: github.event_name == 'repository_dispatch'
         env:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          EVENT: ${{ github.event.action }}
         run: |
           printf '%s' "$PAYLOAD" > /tmp/payload.json
-          python3 scripts/ingest_hae.py /tmp/payload.json
-          git config user.name "health-sync"
-          git config user.email "health-sync@users.noreply.github.com"
+          if [ "$EVENT" = checkin ]; then
+            python3 scripts/ingest_checkin.py /tmp/payload.json
+          else
+            python3 scripts/ingest_hae.py /tmp/payload.json
+          fi
+          git config user.name "$EVENT"
+          git config user.email "$EVENT@users.noreply.github.com"
           git add public/data
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "health-sync: update data" && git push
+            git commit -m "$EVENT: update data" && git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 

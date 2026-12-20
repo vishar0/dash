@@ -11,6 +11,10 @@ Payload (the repository_dispatch client_payload):
 Data files:
   meditation.json  {"days": {"2027-01-03": 32.5}}   (minutes)
   nutrition.json   {"days": {"2027-01-03": {"kcal": 2100, "protein": 140, "carbs": 210, "fat": 70, "fiber": 30, "satfat": 18}}}
+  sleep.json       {"days": {"2027-01-03": {"start": "2027-01-03T23:40", "end": "2027-01-04T07:05",
+                                            "asleep": 412, "awake": [["2027-01-04T02:10", "2027-01-04T02:25"]]}}}
+                   keyed by the evening the night began; asleep in minutes; awake stretches
+                   only when Health Auto Export sends one record per sleep stage
 
 Usage (the deploy workflow runs this):
   python3 scripts/ingest_hae.py payload.json
@@ -21,7 +25,7 @@ from __future__ import annotations
 import copy
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "public" / "data"
@@ -43,7 +47,61 @@ SCALE = {"s": 1 / 60, "sec": 1 / 60, "hr": 60, "h": 60, "kJ": 1 / 4.184, "mg": 1
 UNITS = {
     "meditation.json": "min",
     "nutrition.json": {"kcal": "kcal", "protein": "g", "carbs": "g", "fat": "g", "fiber": "g", "satfat": "g"},
+    "sleep.json": {"asleep": "min"},
 }
+
+# ---- sleep ------------------------------------------------------------------
+ASLEEP = {"asleep", "core", "deep", "rem", "asleepunspecified", "asleepcore", "asleepdeep", "asleeprem"}
+
+
+def local(ts: str) -> datetime:
+    """'2027-01-03 23:40:12 -0500' -> naive local time (the phone's clock)."""
+    return datetime.strptime(ts.strip(), "%Y-%m-%d %H:%M:%S %z").replace(tzinfo=None)
+
+
+def night_of(start: datetime) -> str:
+    """The evening a night began: falling asleep at 00:30 belongs to the day before."""
+    return (start - timedelta(hours=12)).date().isoformat()
+
+
+def fmt(t: datetime) -> str:
+    return t.strftime("%Y-%m-%dT%H:%M")
+
+
+def sleep_nights(metric: dict) -> dict[str, dict]:
+    """One entry per night from either shape Health Auto Export sends."""
+    data = metric.get("data", [])
+    # Prefer the Watch when the phone also logged sleep for the same nights.
+    if any("watch" in str(d.get("source", "")).lower() for d in data):
+        data = [d for d in data if "watch" in str(d.get("source", "")).lower() or not d.get("source")]
+    nights: dict[str, dict] = {}
+    staged = [d for d in data if d.get("startDate") and d.get("value")]
+    if staged:
+        # One record per stage: asleep stretches and awake stretches.
+        by_night: dict[str, list] = {}
+        for d in staged:
+            a, b = local(d["startDate"]), local(d["endDate"])
+            by_night.setdefault(night_of(a), []).append((a, b, str(d["value"]).replace(" ", "").lower()))
+        for night, recs in by_night.items():
+            asleep = [(a, b) for a, b, v in recs if v in ASLEEP]
+            if not asleep:
+                continue
+            start, end = min(a for a, _ in asleep), max(b for _, b in asleep)
+            awake = sorted((a, b) for a, b, v in recs if v == "awake" and a >= start and b <= end)
+            mins = (end - start).total_seconds() / 60 - sum((b - a).total_seconds() / 60 for a, b in awake)
+            nights[night] = {"start": fmt(start), "end": fmt(end), "asleep": round(mins),
+                             "awake": [[fmt(a), fmt(b)] for a, b in awake]}
+        return nights
+    # One record per night (Summarize Data on): no times for the awake stretches.
+    hours = SCALE.get(metric.get("units", "hr"), 60)
+    for d in data:
+        if not d.get("sleepStart") or not d.get("sleepEnd"):
+            continue
+        start, end = local(d["sleepStart"]), local(d["sleepEnd"])
+        total = d.get("totalSleep") or d.get("asleep") or sum(float(d.get(k) or 0) for k in ("core", "deep", "rem"))
+        mins = float(total) * hours if total else (end - start).total_seconds() / 60 - float(d.get("awake") or 0) * hours
+        nights[night_of(start)] = {"start": fmt(start), "end": fmt(end), "asleep": round(mins), "awake": []}
+    return nights
 
 
 def main() -> int:
@@ -51,6 +109,15 @@ def main() -> int:
     files: dict[str, dict] = {}  # file -> {"old": days, "new": days}
 
     for metric in payload.get("metrics", []):
+        if metric.get("name") == "sleep_analysis":
+            if "sleep.json" not in files:
+                path = DATA_DIR / "sleep.json"
+                old = json.loads(path.read_text()).get("days", {}) if path.exists() else {}
+                files["sleep.json"] = {"old": old, "new": copy.deepcopy(old)}
+            got = sleep_nights(metric)
+            files["sleep.json"]["new"].update(got)
+            print(f"sleep_analysis: {len(metric.get('data', []))} records -> {len(got)} nights -> sleep.json")
+            continue
         target = METRICS.get(metric.get("name"))
         if not target:
             continue

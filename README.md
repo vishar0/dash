@@ -61,6 +61,14 @@ To watch incoming syncs: `npx wrangler tail` in `worker/`.
 
 To add a metric later: add its Health Auto Export name to `METRICS` in `worker/worker.js` and `scripts/ingest_hae.py`, then `npx wrangler deploy`.
 
+## Morning check-in (wind-down card)
+
+An iPhone Shortcut, run when the morning alarm is stopped, asks two Yes/No questions about last night (no screens in bed, journaled) and posts them to the Worker's `/checkin` endpoint with the same `x-dash-secret` header. The Worker files them under last night's date (New York time) and dispatches `checkin`; the workflow runs `scripts/ingest_checkin.py`, which writes `public/data/winddown.json`, and redeploys.
+
+## Sleep (Apple Watch)
+
+Turn on **Sleep Analysis** in Health Auto Export's metrics. The Worker forwards it with the other metrics, and `scripts/ingest_hae.py` writes `public/data/sleep.json`, one entry per night keyed by the evening it began. Awake stretches appear on the chart only if the app sends one record per sleep stage (Summarize Data off); with whole-night records, the bars have no gaps.
+
 ## Reading
 
 Goodreads shut off its shelf RSS feeds in late 2026, so books are logged by message instead: tell a Claude Code session on this repo "finished <book> today", and it adds the book to `public/data/reading.json` and pushes, following `CLAUDE.md`. The writing card reads the blog's Atom feed directly in the browser.

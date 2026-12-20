@@ -1,49 +1,76 @@
-// Receives Health Auto Export's REST API posts and forwards the metrics the
-// dashboard uses to GitHub as a repository_dispatch (event: health-sync).
-// Secrets: SHARED_SECRET (sent by the app as the x-dash-secret header) and
-// GITHUB_TOKEN (fine-grained, vishar0/dash only, Contents: read and write).
+// Two endpoints, both checked against SHARED_SECRET (the x-dash-secret header):
+//
+//   POST /          Health Auto Export's REST API posts. Keeps the metrics the
+//                   dashboard uses and dispatches them to GitHub (event: health-sync).
+//   POST /checkin   The morning check-in Shortcut: {"screens": true, "journal": false}
+//                   about last night. Dispatches event: checkin.
+//
+// GITHUB_TOKEN: fine-grained, vishar0/dash only, Contents: read and write.
 
 const METRICS = ["mindful_minutes", "dietary_energy", "protein", "carbohydrates", "total_fat",
-  "fiber", "saturated_fat"];
+  "fiber", "saturated_fat", "sleep_analysis"];
+
+// Sleep arrives as whole nights (sleepStart, sleepEnd, awake...) or, with "Summarize
+// Data" off, as one record per stage (startDate, endDate, value). Keep both shapes.
+const SLEEP_FIELDS = ["date", "sleepStart", "sleepEnd", "inBedStart", "inBedEnd", "totalSleep", "asleep",
+  "core", "deep", "rem", "awake", "inBed", "startDate", "endDate", "value", "qty", "source"];
+
+const ZONE = "America/New_York";
 
 export default {
   async fetch(request, env) {
+    const path = new URL(request.url).pathname;
     if (request.method !== "POST") return new Response("dash health sync\n");
     if (request.headers.get("x-dash-secret") !== env.SHARED_SECRET) {
       return new Response("forbidden\n", { status: 403 });
     }
-
     const body = await request.json().catch(() => ({}));
+    if (path === "/checkin") return checkin(body, env);
+
     const received = body?.data?.metrics ?? [];
     const metrics = received
       .filter(m => METRICS.includes(m.name))
       .map(m => ({
         name: m.name,
         units: m.units,
-        data: (m.data ?? []).map(d => ({ date: d.date, qty: d.qty })),
+        data: (m.data ?? []).map(d => m.name === "sleep_analysis"
+          ? Object.fromEntries(SLEEP_FIELDS.filter(k => d[k] != null).map(k => [k, d[k]]))
+          : { date: d.date, qty: d.qty }),
       }));
-    console.log("sections:", Object.keys(body?.data ?? body ?? {}).map(k => {
-      const v = (body.data ?? body)[k];
-      return `${k}(${Array.isArray(v) ? v.length : typeof v})`;
-    }).join(", "));
     console.log("received:", received.map(m => `${m.name}(${m.data?.length ?? 0})`).join(", ") || "nothing");
     if (!metrics.length) return new Response("no dashboard metrics in payload\n");
-
-    const res = await fetch(`https://api.github.com/repos/${env.REPO}/dispatches`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json",
-        "User-Agent": "dash-health-sync",
-      },
-      body: JSON.stringify({ event_type: "health-sync", client_payload: { metrics } }),
-    });
-    if (!res.ok) {
-      const err = await res.text();
-      console.log("github error:", res.status, err);
-      return new Response(`github ${res.status}\n`, { status: 502 });
-    }
-    return new Response("ok\n");
+    return dispatch(env, "health-sync", { metrics });
   },
 };
+
+// Answers are about last night: the evening before today's date in New York.
+async function checkin(body, env) {
+  const yesNo = v => typeof v === "boolean" ? v : /^(yes|true)$/i.test(String(v ?? "")) ? true
+    : /^(no|false)$/i.test(String(v ?? "")) ? false : null;
+  const screens = yesNo(body.screens), journal = yesNo(body.journal);
+  if (screens == null && journal == null) return new Response("expected screens and journal\n", { status: 400 });
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());  // YYYY-MM-DD
+  const night = /^\d{4}-\d{2}-\d{2}$/.test(body.night ?? "") ? body.night
+    : new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
+  console.log("checkin:", night, { screens, journal });
+  const res = await dispatch(env, "checkin", { night, screens, journal });
+  return res.ok ? new Response(`saved for the night of ${night}\n`) : res;
+}
+
+async function dispatch(env, event_type, client_payload) {
+  const res = await fetch(`https://api.github.com/repos/${env.REPO}/dispatches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json",
+      "User-Agent": "dash-health-sync",
+    },
+    body: JSON.stringify({ event_type, client_payload }),
+  });
+  if (!res.ok) {
+    console.log("github error:", res.status, await res.text());
+    return new Response(`github ${res.status}\n`, { status: 502 });
+  }
+  return new Response("ok\n");
+}
