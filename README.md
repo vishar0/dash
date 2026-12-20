@@ -1,20 +1,21 @@
 # vish-dash
 
-A calm, local-first personal practice dashboard for 2027 Q1 — starting with **Meditation** (30 min/day floor, split however you like).
+A calm personal dashboard for 2027 goals, starting with **Meditation** (30 min/day, split however you like).
 
 Each goal is one entry in `GOALS` plus one data file.
 
 ## Layout
 
 - `public/index.html`: the whole dashboard, plain HTML and JS. Goals are listed in `GOALS` at the top of its script.
-- `public/data/*.json`: one data file per goal.
-- `scripts/`: Apple Health import (manual) and Shortcut ingest (automatic).
+- `public/data/*.json`: one data file per goal: `{ "days": { "YYYY-MM-DD": minutes } }`.
+- `scripts/`: Apple Health export import (manual) and Health Auto Export ingest (automatic).
+- `worker/`: the Cloudflare Worker that receives Health Auto Export posts.
 
 Preview locally: `cd public && python3 -m http.server`.
 
 ## Loading Apple Health Data
 
-### Option 1: CLI script (recommended for publishing to GitHub Pages)
+### Option 1: Manual export (fallback)
 
 1. On your iPhone, open **Health → Profile icon → Export All Health Data** and AirDrop `export.zip` to your Mac.
 2. Run the zero-dependency streaming parser:
@@ -25,30 +26,40 @@ python3 scripts/import_apple_health.py ~/Downloads/export.zip
 
 Optional flags:
 - `--since 2026-01-01` — filter sessions on/after a date
-- `--floor 30` — set daily floor minutes (default: `30`)
 
 This parses `HKCategoryTypeIdentifierMindfulSession`, deduplicates overlapping multi-app records, and writes `public/data/meditation.json`. Commit and push to update the live site.
 
-### Option 2: Automatic iPhone sync (recommended)
+### Option 2: Automatic sync (recommended)
 
-An iOS Shortcut runs after every sit and sends the last 7 days of Mindful Minutes to GitHub. The deploy workflow (`health-sync` dispatch) merges them with `scripts/ingest_shortcut.py`, commits `public/data/meditation.json` and redeploys. Re-sending the same days is harmless: overlapping records are deduplicated.
+Your meditation app writes to Apple Health. The **Health Auto Export** iPhone app sends daily totals to a small Cloudflare Worker (`worker/`), which hands them to the deploy workflow (`health-sync` dispatch). The workflow merges them with `scripts/ingest_hae.py`, commits `public/data/` and redeploys. Each day's total overwrites the stored one, so re-sending days is harmless.
 
 **One-time setup**
 
-1. Create a fine-grained GitHub token at github.com/settings/personal-access-tokens: only the `vishar0/dash` repo, permission **Contents: Read and write**, longest expiry.
-2. On the iPhone, in Shortcuts, make a shortcut named **Sync Meditation**:
-   1. **Find Health Samples** where Type is *Mindful Minutes* and Start Date *is in the last 7 days*.
-   2. **Repeat with Each** sample:
-      - **Format Date** (Start Date of Repeat Item), Date Format *ISO 8601*, include time.
-      - **Format Date** (End Date of Repeat Item), *ISO 8601*, include time.
-      - **Dictionary**: `start` = first formatted date, `end` = second formatted date, `source` = Source of Repeat Item.
-   3. After the repeat, **Get Contents of URL**:
-      - URL `https://api.github.com/repos/vishar0/dash/dispatches`, Method **POST**
-      - Headers: `Authorization` = `Bearer <token>`, `Accept` = `application/vnd.github+json`
-      - Request Body **JSON**: `event_type` (Text) = `health-sync`; `client_payload` (Dictionary) containing `sessions` = *Repeat Results*.
-3. In Shortcuts, open **Automation**, add **App** → *Is Closed* → your meditation app(s) (Waking Up, Insight Timer, Mindfulness, ...) → **Run Immediately** → run *Sync Meditation*. Optionally add a daily **Time of Day** automation as a backstop.
+1. Sign up for a free Cloudflare account at dash.cloudflare.com.
+2. Deploy the Worker (the first command opens a browser to sign in):
+   ```bash
+   cd worker
+   npx wrangler login
+   npx wrangler deploy
+   ```
+   Note the `https://dash-health-sync.<you>.workers.dev` address it prints.
+3. Create a GitHub token at github.com/settings/personal-access-tokens/new: repository access *Only select repositories* → `vishar0/dash`, permission **Contents: Read and write**. Then store it in the Worker (paste when asked):
+   ```bash
+   npx wrangler secret put GITHUB_TOKEN
+   ```
+4. Make a shared secret, which prints it and stores it in the Worker:
+   ```bash
+   openssl rand -hex 16 | tee /dev/tty | npx wrangler secret put SHARED_SECRET
+   ```
+5. On the iPhone, in Health Auto Export, add an automation of type **REST API**:
+   - URL: the Worker address from step 2
+   - Header: `x-dash-secret` = the secret from step 4
+   - Data: Health Metrics → **Mindful Minutes**; format JSON; time grouping **Day**; range the last 7 days
+   - Turn on background sync.
 
-Health data is only readable while the phone is unlocked, which is why closing the meditation app is a better trigger than a fixed time.
+To watch incoming syncs: `npx wrangler tail` in `worker/`.
+
+To add a metric later: add its Health Auto Export name to `METRICS` in `worker/worker.js` and `scripts/ingest_hae.py`, then `npx wrangler deploy`.
 
 ## Hosting on GitHub Pages (`vishar0.github.io/dash` or `vish-da.sh`)
 

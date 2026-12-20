@@ -13,7 +13,7 @@
     --faint: #9c9c9c;
     --line: #e6e6e6;
     --none: #efefef;
-    --some: #84b9f3;
+    --some: #a3b4c8;
     --met: #1b64be;
   }
   @media (prefers-color-scheme: dark) {
@@ -25,7 +25,7 @@
       --faint: #666666;
       --line: #2c2c2c;
       --none: #2c2c2c;
-      --some: #1757ac;
+      --some: #45536a;
       --met: #519ced;
     }
   }
@@ -45,6 +45,7 @@
   .nums .row { color: var(--muted); font-size: 13px; }
   .nums .val { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .nums .val b { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .nums .prev { color: var(--faint); font-size: 12px; margin-top: -4px; }
   .nums .val span { color: var(--muted); font-size: 13px; margin-left: 4px; }
 
   /* range buttons */
@@ -71,6 +72,8 @@
   .legend { display: flex; gap: 14px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   .summary { font-size: 13px; color: var(--muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .summary .prev { color: var(--faint); }
+  .summary .prev b { color: var(--muted); }
   .summary b { color: var(--text); font-weight: 600; }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .tip {
@@ -102,16 +105,30 @@ const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
 const today = new Date(); today.setHours(0, 0, 0, 0);
 const yearStart = new Date(today.getFullYear(), 0, 1);
 const yearEnd = new Date(today.getFullYear(), 11, 31);
-const q = Math.floor(today.getMonth() / 3);
-const qStart = new Date(today.getFullYear(), q * 3, 1);
-const qEnd = new Date(today.getFullYear(), q * 3 + 3, 0);
+const Y = today.getFullYear(), M = today.getMonth(), q = Math.floor(M / 3);
+const weekStart = mondayOf(today);
 
+// Calendar periods. `prev` is the same period one step back, for comparison.
 const RANGES = [
-  { label: "7 days", kind: "bars", start: addDays(today, -6), end: today },
-  { label: "30 days", kind: "bars", start: addDays(today, -29), end: today },
-  { label: `Q${q + 1}`, kind: "bars", start: qStart, end: qEnd },
-  { label: String(today.getFullYear()), kind: "grid", start: yearStart, end: yearEnd },
+  { label: "This week", name: "week", kind: "bars", start: weekStart, end: addDays(weekStart, 6),
+    prev: [addDays(weekStart, -7), addDays(weekStart, -1)] },
+  { label: "This month", name: "month", kind: "bars", start: new Date(Y, M, 1), end: new Date(Y, M + 1, 0),
+    prev: [new Date(Y, M - 1, 1), new Date(Y, M, 0)] },
+  { label: `Q${q + 1}`, name: "quarter", kind: "bars", start: new Date(Y, q * 3, 1), end: new Date(Y, q * 3 + 3, 0),
+    prev: [new Date(Y, q * 3 - 3, 1), new Date(Y, q * 3, 0)] },
+  { label: String(Y), name: "year", kind: "grid", start: yearStart, end: yearEnd },
 ];
+
+// Totals for a period, counting only days up to today.
+function tally(m, floor, start, end) {
+  let days = 0, sat = 0, met = 0, mins = 0;
+  for (let d = start; d <= end && d <= today; d = addDays(d, 1)) {
+    const v = m(d); days++; mins += v;
+    if (v > 0) sat++;
+    if (v >= floor) met++;
+  }
+  return { days, sat, met, mins, avg: days ? mins / days : 0 };
+}
 
 const tip = document.getElementById("tip");
 function hover(el, text) {
@@ -124,22 +141,18 @@ const label = (d, v) => `${fmtDay(d)} · ${v ? Math.round(v) + " min" : "no sit"
 
 // ---- numbers -------------------------------------------------------------
 function numbers(m, floor) {
-  let ytdDays = 0, ytdSat = 0, ytdMet = 0, ytdMins = 0;
-  for (let d = yearStart; d <= today; d = addDays(d, 1)) {
-    ytdDays++; ytdMins += m(d);
-    if (m(d) > 0) ytdSat++;
-    if (m(d) >= floor) ytdMet++;
-  }
-  let wkSat = 0, wkMins = 0;
-  for (let i = 0; i < 7; i++) { const v = m(addDays(today, -i)); wkMins += v; if (v > 0) wkSat++; }
-  return { ytdDays, ytdSat, ytdMet, ytdMins, wkSat, wkAvg: wkMins / 7 };
+  return {
+    ytd: tally(m, floor, yearStart, today),
+    week: tally(m, floor, weekStart, today),
+    lastWeek: tally(m, floor, addDays(weekStart, -7), addDays(weekStart, -1)),
+  };
 }
 
 // ---- daily bar chart -----------------------------------------------------
 function bars(m, floor, start, end) {
   const days = [];
   for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
-  const W = 720, H = 180, L = 28, T = 8, B = 20;
+  const W = 720, H = 180, L = 46, T = 8, B = 20;
   const ph = H - T - B, slot = (W - L) / days.length, bw = Math.min(40, Math.max(2, slot - 2));
   const maxV = Math.max(60, ...days.map(m));
   const top = Math.ceil(maxV / 30) * 30;
@@ -156,7 +169,7 @@ function bars(m, floor, start, end) {
   for (let v = 0; v <= top; v += 30) {
     add("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v === floor ? "var(--faint)" : "var(--line)",
       "stroke-width": 1, "stroke-dasharray": v === floor ? "4 3" : "" });
-    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v);
+    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v ? `${v} min` : "0");
   }
   let lastLabel = -99;
   days.forEach((d, i) => {
@@ -223,11 +236,13 @@ async function render(goal) {
     <div class="nums">
       <div></div><div class="head">Showed up</div><div class="head">${goal.floor} min</div>
       <div class="row">Since Jan 1</div>
-      <div class="val"><b>${n.ytdSat}</b><span>of ${n.ytdDays} days</span></div>
-      <div class="val"><b>${n.ytdMet}</b><span>of ${n.ytdDays} days</span></div>
-      <div class="row">Last 7 days</div>
-      <div class="val"><b>${n.wkSat}</b><span>of 7 days</span></div>
-      <div class="val"><b>${Math.round(n.wkAvg)}</b><span>min/day avg</span></div>
+      <div class="val"><b>${n.ytd.sat}</b><span>of ${n.ytd.days} days</span></div>
+      <div class="val"><b>${n.ytd.met}</b><span>of ${n.ytd.days} days</span></div>
+      <div class="row">This week</div>
+      <div class="val"><b>${n.week.sat}</b><span>of ${n.week.days} so far</span>
+        <div class="prev">last week ${n.lastWeek.sat} of 7</div></div>
+      <div class="val"><b>${Math.round(n.week.avg)}</b><span>min/day avg</span>
+        <div class="prev">last week ${Math.round(n.lastWeek.avg)}</div></div>
     </div>
     <div class="ranges"></div>
     <div class="view"></div>
@@ -237,21 +252,20 @@ async function render(goal) {
         <span><i style="background:var(--some)"></i>under ${goal.floor} min</span>
         <span><i style="background:var(--met)"></i>${goal.floor}+ min</span>
       </div>
-      <div>${(n.ytdMins / 60).toFixed(1)} h since Jan 1</div>
+      <div>${(n.ytd.mins / 60).toFixed(1)} h since Jan 1</div>
     </div>
     ${data.isSample ? '<div class="note">Sample data until the first Apple Health sync.</div>' : ""}`;
 
   const btns = el.querySelector(".ranges"), view = el.querySelector(".view");
   const summary = el.querySelector(".summary");
   const summarize = r => {
-    let days = 0, sat = 0, met = 0, total = 0;
-    for (let d = r.start; d <= r.end && d <= today; d = addDays(d, 1)) {
-      const v = m(d); days++; total += v;
-      if (v > 0) sat++;
-      if (v >= goal.floor) met++;
-    }
-    summary.innerHTML = `<b>${sat}</b> of ${days} days sat · <b>${met}</b> at ${goal.floor}+ · ` +
-      `<b>${Math.round(days ? total / days : 0)}</b> min/day avg`;
+    const t = tally(m, goal.floor, r.start, r.end);
+    const line = x => `<b>${x.sat}</b> of ${x.days} days sat · <b>${x.met}</b> at ${goal.floor}+ · ` +
+      `<b>${Math.round(x.avg)}</b> min/day avg`;
+    const soFar = r.end > today ? " so far" : "";
+    let html = `<div>${r.label}${soFar}: ${line(t)}</div>`;
+    if (r.prev) html += `<div class="prev">Last ${r.name}: ${line(tally(m, goal.floor, ...r.prev))}</div>`;
+    summary.innerHTML = html;
   };
   const show = r => {
     for (const b of btns.children) b.setAttribute("aria-pressed", b.textContent === r.label);
