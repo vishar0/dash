@@ -38,10 +38,15 @@ def main() -> int:
         scale = TO_MINUTES.get(metric.get("units", "min"), 1)
         path = DATA_DIR / file
         dataset = json.loads(path.read_text()) if path.exists() else {}
-        days = {} if dataset.get("isSample") else dataset.get("days", {})
+        was_sample = dataset.get("isSample", True)
+        old = {} if was_sample else dataset.get("days", {})
+        days = dict(old)
         for point in metric.get("data", []):
             day = str(point["date"])[:10]  # dates arrive in the phone's local time
             days[day] = round(float(point.get("qty", 0)) * scale, 1)
+        if days == old and not was_sample:
+            print(f"{metric['name']}: no change")
+            continue
         dataset = {
             "isSample": False,
             "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
