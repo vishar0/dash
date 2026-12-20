@@ -465,33 +465,33 @@ const KINDS = {
     return {
       cols: 3,
       nums: `
-        <div></div><div class="head main">Strength · ${T.strength}×/week</div>
-        <div class="head main">Cardio · ${T.cardio} min/week</div><div class="head main">Mobility · ${T.mobility} min/day</div>
+        <div></div><div class="head main">Mobility · ${T.mobility} min/day</div>
+        <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
+        <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">${num(ytd.mmin / 60)} h</div></div>
         <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">${ytd.strength} sessions · ${num(ytd.smin / 60)} h</div></div>
         <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">${num(ytd.cardio)} min · ${ytd.csess} sessions</div></div>
-        <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">${num(ytd.mmin / 60)} h</div></div>
         <div class="row">This week</div>
+        <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
-        <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>
-        <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.mob} of 7</div></div>`,
+        <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
       line: (start, end) => { const x = tally(start, end);
-        return `<b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio · mobility <b>${x.mob}</b> of ${x.days} days`; },
+        return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio`; },
       scale: { step: 30, min: 60, fmt: x => x ? `${x} min` : "0" },
       bar: d => {
         const ws = list(d), total = ws.reduce((a, w) => a + w.min, 0);
-        const order = ["strength", "cardio", "mobility", "other"];
+        const order = ["mobility", "strength", "cardio", "other"];   // mobility at the base
         return { total, segs: order.map(k => ({ v: sum(d, k), color: COLORS[k] })).filter(s => s.v > 0),
           tip: `${fmtDay(d)} · ` + (ws.length ? ws.map(w => `${w.type} ${w.min} min`).join(" · ") : "no workouts") };
       },
       cell: d => count(d, "strength") || sum(d, "cardio") ? "met" : list(d).length ? "some" : "",
-      legend: `<span><i style="background:var(--strength)"></i>strength</span>
-               <span><i style="background:var(--cardio)"></i>cardio</span>
-               <span><i style="background:var(--mobility)"></i>mobility</span>`,
+      legend: `<span><i style="background:var(--mobility)"></i>mobility</span>
+               <span><i style="background:var(--strength)"></i>strength</span>
+               <span><i style="background:var(--cardio)"></i>cardio</span>`,
       gridLegend: `<span><i style="background:var(--some)"></i>mobility or other only</span>
                    <span><i style="background:var(--met)"></i>strength or cardio</span>`,
       foot: "",
-      brief: `this week strength ${wk.strength} of ${T.strength} · cardio ${num(wk.cardio)} of ${T.cardio} min · mobility ${wk.mob} of ${wk.days} days`,
+      brief: `this week mobility ${wk.mob} of ${wk.days} days · strength ${wk.strength} of ${T.strength} · cardio ${num(wk.cardio)} of ${T.cardio} min`,
     };
   },
 };
