@@ -70,6 +70,8 @@
   .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 12px; }
   .legend { display: flex; gap: 14px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .summary { font-size: 13px; color: var(--muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .summary b { color: var(--text); font-weight: 600; }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .tip {
     position: fixed; pointer-events: none; background: var(--text); color: var(--bg);
@@ -105,6 +107,7 @@ const qStart = new Date(today.getFullYear(), q * 3, 1);
 const qEnd = new Date(today.getFullYear(), q * 3 + 3, 0);
 
 const RANGES = [
+  { label: "7 days", kind: "bars", start: addDays(today, -6), end: today },
   { label: "30 days", kind: "bars", start: addDays(today, -29), end: today },
   { label: `Q${q + 1}`, kind: "bars", start: qStart, end: qEnd },
   { label: String(today.getFullYear()), kind: "grid", start: yearStart, end: yearEnd },
@@ -137,7 +140,7 @@ function bars(m, floor, start, end) {
   const days = [];
   for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
   const W = 720, H = 180, L = 28, T = 8, B = 20;
-  const ph = H - T - B, slot = (W - L) / days.length, bw = Math.max(2, slot - 2);
+  const ph = H - T - B, slot = (W - L) / days.length, bw = Math.min(40, Math.max(2, slot - 2));
   const maxV = Math.max(60, ...days.map(m));
   const top = Math.ceil(maxV / 30) * 30;
   const y = v => T + ph - (v / top) * ph;
@@ -169,7 +172,10 @@ function bars(m, floor, start, end) {
     const hit = add("rect", { x: L + i * slot, y: T, width: slot, height: ph, fill: "transparent" });
     hover(hit, label(d, v));
     const first = d.getDate() === 1 || i === 0;
-    if ((first || (days.length <= 31 && d.getDay() === 1)) && i - lastLabel >= 4) {
+    if (days.length <= 7) {
+      add("text", { x: L + i * slot + slot / 2, y: H - 4, "text-anchor": "middle" },
+        d.toLocaleDateString(undefined, { weekday: "short", day: "numeric" }));
+    } else if ((first || (days.length <= 31 && d.getDay() === 1)) && i - lastLabel >= 4) {
       lastLabel = i;
       add("text", { x: L + i * slot + slot / 2, y: H - 4, "text-anchor": "start" },
         first ? `${monthName(d)} ${d.getDate()}` : d.getDate());
@@ -226,6 +232,7 @@ async function render(goal) {
     </div>
     <div class="ranges"></div>
     <div class="view"></div>
+    <div class="summary"></div>
     <div class="foot">
       <div class="legend">
         <span><i style="background:var(--some)"></i>under ${goal.floor} min</span>
@@ -236,15 +243,27 @@ async function render(goal) {
     ${data.isSample ? '<div class="note">Sample data until the first Apple Health sync.</div>' : ""}`;
 
   const btns = el.querySelector(".ranges"), view = el.querySelector(".view");
+  const summary = el.querySelector(".summary");
+  const summarize = r => {
+    let days = 0, sat = 0, met = 0, total = 0;
+    for (let d = r.start; d <= r.end && d <= today; d = addDays(d, 1)) {
+      const v = m(d); days++; total += v;
+      if (v > 0) sat++;
+      if (v >= goal.floor) met++;
+    }
+    summary.innerHTML = `<b>${sat}</b> of ${days} days sat · <b>${met}</b> at ${goal.floor}+ · ` +
+      `<b>${Math.round(days ? total / days : 0)}</b> min/day avg`;
+  };
   const show = r => {
     for (const b of btns.children) b.setAttribute("aria-pressed", b.textContent === r.label);
+    summarize(r);
     view.replaceChildren(r.kind === "bars" ? bars(m, goal.floor, r.start, r.end) : yearGrid(m, goal.floor, r.start, r.end));
   };
   for (const r of RANGES) {
     const b = document.createElement("button"); b.textContent = r.label;
     b.onclick = () => show(r); btns.appendChild(b);
   }
-  show(RANGES[0]);
+  show(RANGES[1]);
   return el;
 }
 
