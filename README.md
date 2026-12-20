@@ -63,7 +63,7 @@ To add a metric later: add its Health Auto Export name to `METRICS` in `worker/w
 
 ## Morning check-in (wind-down card)
 
-An iPhone Shortcut, run when the morning alarm is stopped, asks two Yes/No questions about last night (no screens in bed, journaled) and posts them to the Worker's `/checkin` endpoint with the same `x-dash-secret` header. The Worker files them under last night's date (New York time) and dispatches `checkin`; the workflow runs `scripts/ingest_checkin.py`, which writes `public/data/winddown.json`, and redeploys.
+An iPhone Shortcut, run when the morning alarm is stopped, asks two Yes/No questions about last night (no screens in bed, journaled) and posts them to the Worker's `/checkin` endpoint with the same `x-dash-secret` header. The Worker files them under last night's date in the phone's time zone (from Cloudflare's location for the request, New York if unknown) and dispatches `checkin`; the workflow runs `scripts/ingest_checkin.py`, which writes `public/data/winddown.json`, and redeploys.
 
 ## Sleep (Apple Watch)
 

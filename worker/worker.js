@@ -15,7 +15,7 @@ const METRICS = ["mindful_minutes", "dietary_energy", "protein", "carbohydrates"
 const SLEEP_FIELDS = ["date", "sleepStart", "sleepEnd", "inBedStart", "inBedEnd", "totalSleep", "asleep",
   "core", "deep", "rem", "awake", "inBed", "startDate", "endDate", "value", "qty", "source"];
 
-const ZONE = "America/New_York";
+const ZONE = "America/New_York";  // fallback when Cloudflare can't tell where the phone is
 
 export default {
   async fetch(request, env) {
@@ -25,7 +25,7 @@ export default {
       return new Response("forbidden\n", { status: 403 });
     }
     const body = await request.json().catch(() => ({}));
-    if (path === "/checkin") return checkin(body, env);
+    if (path === "/checkin") return checkin(body, env, request.cf?.timezone || ZONE);
 
     const received = body?.data?.metrics ?? [];
     const metrics = received
@@ -43,16 +43,17 @@ export default {
   },
 };
 
-// Answers are about last night: the evening before today's date in New York.
-async function checkin(body, env) {
+// Answers are about last night: the evening before today's date where the phone is
+// (Cloudflare's timezone for the request's location), so travel doesn't shift nights.
+async function checkin(body, env, zone) {
   const yesNo = v => typeof v === "boolean" ? v : /^(yes|true)$/i.test(String(v ?? "")) ? true
     : /^(no|false)$/i.test(String(v ?? "")) ? false : null;
   const screens = yesNo(body.screens), journal = yesNo(body.journal);
   if (screens == null && journal == null) return new Response("expected screens and journal\n", { status: 400 });
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());  // YYYY-MM-DD
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date());  // YYYY-MM-DD
   const night = /^\d{4}-\d{2}-\d{2}$/.test(body.night ?? "") ? body.night
     : new Date(Date.parse(today + "T12:00:00Z") - 864e5).toISOString().slice(0, 10);
-  console.log("checkin:", night, { screens, journal });
+  console.log("checkin:", night, zone, { screens, journal });
   const res = await dispatch(env, "checkin", { night, screens, journal });
   return res.ok ? new Response(`saved for the night of ${night}\n`) : res;
 }
