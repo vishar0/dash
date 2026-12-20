@@ -88,7 +88,7 @@
 
 <script>
 // One entry per goal. Write each goal's sentence in `title`.
-// Each data file has { sessions: [{ date: "YYYY-MM-DD", durationMinutes }] }.
+// Each data file has { days: { "YYYY-MM-DD": minutes } }.
 const GOALS = [
   { name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
 ];
@@ -212,8 +212,7 @@ function yearGrid(m, floor, start, end) {
 // ---- goal card -----------------------------------------------------------
 async function render(goal) {
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
-  const mins = {};
-  for (const s of data.sessions) mins[s.date] = (mins[s.date] || 0) + s.durationMinutes;
+  const mins = data.days || {};
   const m = d => mins[iso(d)] || 0;
   const n = numbers(m, goal.floor);
 

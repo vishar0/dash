@@ -23,17 +23,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Ingest sessions from iPhone Shortcut
+      - name: Ingest Health Auto Export data
         if: github.event_name == 'repository_dispatch'
         env:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
         run: |
           printf '%s' "$PAYLOAD" > /tmp/payload.json
-          python3 scripts/ingest_shortcut.py /tmp/payload.json
+          python3 scripts/ingest_hae.py /tmp/payload.json
           git config user.name "health-sync"
           git config user.email "health-sync@users.noreply.github.com"
-          git add public/data/meditation.json
-          git diff --cached --quiet || { git commit -m "health-sync: update meditation data" && git push; }
+          git add public/data
+          git diff --cached --quiet || { git commit -m "health-sync: update data" && git push; }
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

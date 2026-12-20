@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Parse Apple Health Mindful Minutes (HKCategoryTypeIdentifierMindfulSession)
-from export.zip or export.xml into vish-dash's public/data/meditation.json.
+from export.zip or export.xml into public/data/meditation.json as per-day minute totals.
 
 Usage:
   python3 scripts/import_apple_health.py ~/Downloads/export.zip
@@ -128,7 +128,6 @@ def main() -> int:
         help="Output JSON path (default: public/data/meditation.json)",
     )
     parser.add_argument("--since", type=str, default=None, help="Only include sessions on/after YYYY-MM-DD")
-    parser.add_argument("--floor", type=int, default=30, help="Daily floor goal in minutes (default: 30)")
     parser.add_argument("--min-minutes", type=float, default=0.5, help="Ignore sessions shorter than this (default: 0.5)")
     parser.add_argument("--max-minutes", type=float, default=240.0, help="Ignore sessions longer than this (default: 240)")
     args = parser.parse_args()
@@ -149,13 +148,14 @@ def main() -> int:
     deduped = deduplicate_sessions(raw_records)
     sessions = format_sessions(deduped, args.since)
 
+    days: dict[str, float] = {}
+    for sess in sessions:
+        days[sess["date"]] = round(days.get(sess["date"], 0) + sess["durationMinutes"], 1)
     payload = {
-        "version": 1,
-        "source": "apple-health",
         "isSample": False,
-        "updatedAt": datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds"),
-        "dailyFloorMinutes": args.floor,
-        "sessions": sessions,
+        "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "units": "min",
+        "days": dict(sorted(days.items())),
     }
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
