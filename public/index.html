@@ -15,6 +15,9 @@
     --none: #efefef;
     --some: #a3b4c8;
     --met: #1b64be;
+    --protein: #257de0;
+    --carbs: #f47230;
+    --fat: #00b894;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -27,6 +30,9 @@
       --none: #2c2c2c;
       --some: #45536a;
       --met: #519ced;
+      --protein: #338ced;
+      --carbs: #e76624;
+      --fat: #00a888;
     }
   }
   * { box-sizing: border-box; }
@@ -41,7 +47,7 @@
   .goal h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; }
 
   /* 2x2 numbers */
-  .nums { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 24px; align-items: baseline; max-width: 520px; }
+  .nums { display: grid; grid-template-columns: auto repeat(var(--cols, 2), 1fr); gap: 6px 24px; align-items: baseline; max-width: 640px; }
   .nums .head { color: var(--muted); font-size: 12px; }
   .nums .row { color: var(--muted); font-size: 13px; }
   .nums .val { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -70,7 +76,7 @@
   .months span { position: absolute; }
 
   .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: var(--muted); font-size: 12px; margin-top: 12px; }
-  .legend { display: flex; gap: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
   .summary { font-size: 13px; color: var(--muted); margin-top: 10px; font-variant-numeric: tabular-nums; }
   .summary .prev { color: var(--faint); }
@@ -95,9 +101,12 @@
 
 <script>
 // One entry per goal. Write each goal's sentence in `title`.
-// Each data file has { days: { "YYYY-MM-DD": minutes } }.
+//   kind "minutes":   data { days: { "YYYY-MM-DD": minutes } }, floor = minutes for a full day
+//   kind "nutrition": data { days: { "YYYY-MM-DD": { kcal, protein, carbs, fat } } },
+//                     logged = a day with at least `logged` kcal
 const GOALS = [
-  { name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
+  { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
+  { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -105,17 +114,18 @@ const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 
 const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const monthName = d => d.toLocaleDateString(undefined, { month: "short" });
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
+const num = v => Math.round(v).toLocaleString();
 
 const today = new Date(); today.setHours(0, 0, 0, 0);
 const yearStart = new Date(today.getFullYear(), 0, 1);
 const yearEnd = new Date(today.getFullYear(), 11, 31);
 const Y = today.getFullYear(), M = today.getMonth(), q = Math.floor(M / 3);
 const weekStart = mondayOf(today);
+const lastWeek = [addDays(weekStart, -7), addDays(weekStart, -1)];
 
 // Calendar periods. `prev` is the same period one step back, for comparison.
 const RANGES = [
-  { label: "This week", name: "week", kind: "bars", start: weekStart, end: addDays(weekStart, 6),
-    prev: [addDays(weekStart, -7), addDays(weekStart, -1)] },
+  { label: "This week", name: "week", kind: "bars", start: weekStart, end: addDays(weekStart, 6), prev: lastWeek },
   { label: "This month", name: "month", kind: "bars", start: new Date(Y, M, 1), end: new Date(Y, M + 1, 0),
     prev: [new Date(Y, M - 1, 1), new Date(Y, M, 0)] },
   { label: `Q${q + 1}`, name: "quarter", kind: "bars", start: new Date(Y, q * 3, 1), end: new Date(Y, q * 3 + 3, 0),
@@ -123,15 +133,9 @@ const RANGES = [
   { label: String(Y), name: "year", kind: "grid", start: yearStart, end: yearEnd },
 ];
 
-// Totals for a period, counting only days up to today.
-function tally(m, floor, start, end) {
-  let days = 0, sat = 0, met = 0, mins = 0;
-  for (let d = start; d <= end && d <= today; d = addDays(d, 1)) {
-    const v = m(d); days++; mins += v;
-    if (v > 0) sat++;
-    if (v >= floor) met++;
-  }
-  return { days, sat, met, mins, avg: days ? mins / days : 0 };
+// Calls f for each day from start to end, stopping at today.
+function eachDay(start, end, f) {
+  for (let d = start; d <= end && d <= today; d = addDays(d, 1)) f(d);
 }
 
 const tip = document.getElementById("tip");
@@ -140,54 +144,154 @@ function hover(el, text) {
   el.addEventListener("mousemove", e => { tip.style.left = e.clientX + 12 + "px"; tip.style.top = e.clientY - 30 + "px"; });
   el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 }
-const level = (v, floor) => v >= floor ? "met" : v > 0 ? "some" : "";
-const label = (d, v) => `${fmtDay(d)} · ${v ? Math.round(v) + " min" : "no sit"}`;
 
-// ---- numbers -------------------------------------------------------------
-function numbers(m, floor) {
-  return {
-    ytd: tally(m, floor, yearStart, today),
-    week: tally(m, floor, weekStart, today),
-    lastWeek: tally(m, floor, addDays(weekStart, -7), addDays(weekStart, -1)),
-  };
-}
+// ---- goal kinds ----------------------------------------------------------
+// Each kind turns a goal + its data into: top numbers, a summary line per
+// period, bar segments and grid level per day, legend and footer.
 
-// ---- daily bar chart -----------------------------------------------------
-function bars(m, floor, start, end) {
+const KINDS = {
+  minutes(goal, data) {
+    const floor = goal.floor;
+    const v = d => data.days?.[iso(d)] || 0;
+    const tally = (start, end) => {
+      let days = 0, sat = 0, met = 0, mins = 0;
+      eachDay(start, end, d => { const x = v(d); days++; mins += x; if (x > 0) sat++; if (x >= floor) met++; });
+      return { days, sat, met, mins, avg: days ? mins / days : 0 };
+    };
+    const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek);
+    return {
+      cols: 2,
+      nums: `
+        <div></div><div class="head">Showed up</div><div class="head">${floor} min</div>
+        <div class="row">Since Jan 1</div>
+        <div class="val"><b>${ytd.sat}</b><span>of ${ytd.days} days</span></div>
+        <div class="val"><b>${ytd.met}</b><span>of ${ytd.days} days</span></div>
+        <div class="row">This week</div>
+        <div class="val"><b>${wk.sat}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.sat} of 7</div></div>
+        <div class="val"><b>${num(wk.avg)}</b><span>min/day avg</span><div class="prev">last week ${num(lw.avg)}</div></div>`,
+      line: (start, end) => {
+        const t = tally(start, end);
+        return `<b>${t.sat}</b> of ${t.days} days sat · <b>${t.met}</b> at ${floor}+ · <b>${num(t.avg)}</b> min/day avg`;
+      },
+      scale: { step: 30, min: 60, ref: floor, fmt: x => x ? `${x} min` : "0" },
+      bar: d => {
+        const x = v(d);
+        return { total: x, segs: x > 0 ? [{ v: x, color: x >= floor ? "var(--met)" : "var(--some)" }] : [],
+          tip: `${fmtDay(d)} · ${x ? num(x) + " min" : "no sit"}` };
+      },
+      cell: d => { const x = v(d); return x >= floor ? "met" : x > 0 ? "some" : ""; },
+      legend: `<span><i style="background:var(--some)"></i>under ${floor} min</span>
+               <span><i style="background:var(--met)"></i>${floor}+ min</span>`,
+      foot: `${(ytd.mins / 60).toFixed(1)} h since Jan 1`,
+    };
+  },
+
+  nutrition(goal, data) {
+    const gate = goal.logged;
+    const day = d => data.days?.[iso(d)] || {};
+    const isLogged = d => (day(d).kcal || 0) >= gate;
+    // Averages cover logged days only: an unlogged day isn't a 0-calorie day.
+    const tally = (start, end) => {
+      let days = 0, logged = 0, kcal = 0, p = 0, c = 0, f = 0;
+      eachDay(start, end, d => {
+        days++;
+        if (!isLogged(d)) return;
+        const x = day(d); logged++; kcal += x.kcal; p += x.protein || 0; c += x.carbs || 0; f += x.fat || 0;
+      });
+      const n = logged || 1, mk = p * 4 + c * 4 + f * 9 || 1;
+      return { days, logged, kcal: kcal / n, protein: p / n,
+        split: [p * 4 / mk, c * 4 / mk, f * 9 / mk].map(x => Math.round(x * 100)) };
+    };
+    const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek);
+    const dash = (t, s) => t.logged ? s : "–";
+    return {
+      cols: 3,
+      nums: `
+        <div></div><div class="head">Logged (${num(gate)}+ kcal)</div><div class="head">Calories</div><div class="head">Protein</div>
+        <div class="row">Since Jan 1</div>
+        <div class="val"><b>${ytd.logged}</b><span>of ${ytd.days} days</span></div>
+        <div class="val"><b>${dash(ytd, num(ytd.kcal))}</b><span>kcal/day</span></div>
+        <div class="val"><b>${dash(ytd, num(ytd.protein))}</b><span>g/day</span></div>
+        <div class="row">This week</div>
+        <div class="val"><b>${wk.logged}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.logged} of 7</div></div>
+        <div class="val"><b>${dash(wk, num(wk.kcal))}</b><span>kcal/day</span><div class="prev">last week ${dash(lw, num(lw.kcal))}</div></div>
+        <div class="val"><b>${dash(wk, num(wk.protein))}</b><span>g/day</span><div class="prev">last week ${dash(lw, num(lw.protein))}</div></div>`,
+      line: (start, end) => {
+        const t = tally(start, end);
+        const avg = t.logged ? ` · <b>${num(t.kcal)}</b> kcal/day · P ${t.split[0]}% · C ${t.split[1]}% · F ${t.split[2]}%` : "";
+        return `<b>${t.logged}</b> of ${t.days} days logged${avg}`;
+      },
+      scale: { step: 1000, min: 3000, ref: gate, left: 70, fmt: x => x ? `${num(x)} kcal` : "0" },
+      bar: d => {
+        const x = day(d), k = x.kcal || 0;
+        const tipText = k ? `${fmtDay(d)} · ${num(k)} kcal · P ${num(x.protein || 0)} g · C ${num(x.carbs || 0)} g · F ${num(x.fat || 0)} g`
+          + (k < gate ? " · not counted" : "") : `${fmtDay(d)} · not logged`;
+        if (!k) return { total: 0, segs: [], tip: tipText };
+        if (k < gate) return { total: k, segs: [{ v: k, color: "var(--some)" }], tip: tipText };
+        // Split the day's calories by each macro's share of macro calories.
+        const parts = [(x.protein || 0) * 4, (x.carbs || 0) * 4, (x.fat || 0) * 9], sum = parts[0] + parts[1] + parts[2];
+        const segs = sum ? parts.map((p, i) => ({ v: k * p / sum, color: ["var(--protein)", "var(--carbs)", "var(--fat)"][i] }))
+          : [{ v: k, color: "var(--met)" }];
+        return { total: k, segs, tip: tipText };
+      },
+      cell: d => isLogged(d) ? "met" : (day(d).kcal || 0) > 0 ? "some" : "",
+      legend: `<span><i style="background:var(--protein)"></i>protein</span>
+               <span><i style="background:var(--carbs)"></i>carbs</span>
+               <span><i style="background:var(--fat)"></i>fat</span>
+               <span><i style="background:var(--some)"></i>under ${num(gate)} kcal, not counted</span>`,
+      gridLegend: `<span><i style="background:var(--met)"></i>logged</span>
+               <span><i style="background:var(--some)"></i>under ${num(gate)} kcal, not counted</span>`,
+      foot: "",
+    };
+  },
+};
+
+// ---- daily bar chart (shared) --------------------------------------------
+function bars(k, start, end) {
   const days = [];
   for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
-  const W = 720, H = 180, L = 46, T = 8, B = 20;
+  const W = 720, H = 180, L = k.scale.left || 46, T = 8, B = 20, GAP = 1.5;
   const ph = H - T - B, slot = (W - L) / days.length, bw = Math.min(40, Math.max(2, slot - 2));
-  const maxV = Math.max(60, ...days.map(m));
-  const top = Math.ceil(maxV / 30) * 30;
+  const info = days.map(d => d > today ? null : k.bar(d));
+  const sc = k.scale;
+  const top = Math.ceil(Math.max(sc.min, ...info.map(b => b ? b.total : 0)) / sc.step) * sc.step;
   const y = v => T + ph - (v / top) * ph;
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   const add = (tag, attrs, text) => {
     const e = document.createElementNS(ns, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    for (const a in attrs) e.setAttribute(a, attrs[a]);
     if (text != null) e.textContent = text;
     svg.appendChild(e); return e;
   };
-  for (let v = 0; v <= top; v += 30) {
-    add("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: v === floor ? "var(--faint)" : "var(--line)",
-      "stroke-width": 1, "stroke-dasharray": v === floor ? "4 3" : "" });
-    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, v ? `${v} min` : "0");
+  for (let v = 0; v <= top; v += sc.step) {
+    if (v !== sc.ref) add("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": 1 });
+    if (Math.abs(y(v) - y(sc.ref)) > 10 || v === sc.ref) add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, sc.fmt(v));
   }
+  add("line", { x1: L, x2: W, y1: y(sc.ref), y2: y(sc.ref), stroke: "var(--faint)", "stroke-width": 1, "stroke-dasharray": "4 3" });
+  if (sc.ref % sc.step) add("text", { x: L - 6, y: y(sc.ref) + 4, "text-anchor": "end" }, sc.fmt(sc.ref));
+
   let lastLabel = -99;
   days.forEach((d, i) => {
-    const x = L + i * slot + (slot - bw) / 2, v = m(d);
-    if (d > today) return;
-    if (v > 0) {
-      const h = Math.max(2, y(0) - y(v)), r = Math.min(2, bw / 2);
-      add("path", { fill: v >= floor ? "var(--met)" : "var(--some)",
-        d: `M${x},${y(0)} v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z` });
+    const x = L + i * slot + (slot - bw) / 2, b = info[i];
+    if (!b) return;
+    if (b.segs.length) {
+      let base = y(0);
+      b.segs.forEach((s, j) => {
+        const h = Math.max(1, (s.v / top) * ph - (j ? GAP : 0));
+        const isTop = j === b.segs.length - 1, r = isTop ? Math.min(2, bw / 2, h) : 0;
+        if (j) base -= GAP;
+        add("path", { fill: s.color,
+          d: `M${x},${base} v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z` });
+        base -= h;
+      });
     } else {
       add("rect", { x: x + bw / 2 - 1.5, y: y(0) - 1.5, width: 3, height: 3, rx: 1.5, fill: "var(--faint)" });
     }
-    const hit = add("rect", { x: L + i * slot, y: T, width: slot, height: ph, fill: "transparent" });
-    hover(hit, label(d, v));
+    hover(add("rect", { x: L + i * slot, y: T, width: slot, height: ph, fill: "transparent" }), b.tip);
+  });
+  days.forEach((d, i) => {
     const first = d.getDate() === 1 || i === 0;
     if (days.length <= 7) {
       add("text", { x: L + i * slot + slot / 2, y: H - 4, "text-anchor": "middle" },
@@ -203,8 +307,8 @@ function bars(m, floor, start, end) {
   return wrap;
 }
 
-// ---- year dot grid -------------------------------------------------------
-function yearGrid(m, floor, start, end) {
+// ---- year dot grid (shared) ----------------------------------------------
+function yearGrid(k, start, end) {
   const wrap = document.createElement("div"); wrap.className = "yearwrap";
   const months = document.createElement("div"); months.className = "months";
   const grid = document.createElement("div"); grid.className = "grid";
@@ -214,7 +318,7 @@ function yearGrid(m, floor, start, end) {
     const c = document.createElement("div"); c.className = "cell";
     if (d < start) c.style.visibility = "hidden";
     else if (d > today) c.classList.add("future");
-    else { const v = m(d); const l = level(v, floor); if (l) c.classList.add(l); hover(c, label(d, v)); }
+    else { const l = k.cell(d); if (l) c.classList.add(l); hover(c, k.bar(d).tip); }
     if (d.getDate() === 1 && d >= start) {
       const s = document.createElement("span"); s.textContent = monthName(d); s.style.left = col * 13 + "px";
       months.appendChild(s);
@@ -229,52 +333,26 @@ function yearGrid(m, floor, start, end) {
 // ---- goal card -----------------------------------------------------------
 async function render(goal) {
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
-  const mins = data.days || {};
-  const m = d => mins[iso(d)] || 0;
-  const n = numbers(m, goal.floor);
+  const k = KINDS[goal.kind](goal, data);
 
   const el = document.createElement("section");
   el.className = "goal";
   el.innerHTML = `
     <h2>${goal.title || goal.name}</h2>
-    <div class="nums">
-      <div></div><div class="head">Showed up</div><div class="head">${goal.floor} min</div>
-      <div class="row">Since Jan 1</div>
-      <div class="val"><b>${n.ytd.sat}</b><span>of ${n.ytd.days} days</span></div>
-      <div class="val"><b>${n.ytd.met}</b><span>of ${n.ytd.days} days</span></div>
-      <div class="row">This week</div>
-      <div class="val"><b>${n.week.sat}</b><span>of ${n.week.days} so far</span>
-        <div class="prev">last week ${n.lastWeek.sat} of 7</div></div>
-      <div class="val"><b>${Math.round(n.week.avg)}</b><span>min/day avg</span>
-        <div class="prev">last week ${Math.round(n.lastWeek.avg)}</div></div>
-    </div>
+    <div class="nums" style="--cols:${k.cols}">${k.nums}</div>
     <div class="ranges"></div>
     <div class="view"></div>
     <div class="summary"></div>
-    <div class="foot">
-      <div class="legend">
-        <span><i style="background:var(--some)"></i>under ${goal.floor} min</span>
-        <span><i style="background:var(--met)"></i>${goal.floor}+ min</span>
-      </div>
-      <div>${(n.ytd.mins / 60).toFixed(1)} h since Jan 1</div>
-    </div>
-`;
+    <div class="foot"><div class="legend">${k.legend}</div><div>${k.foot}</div></div>`;
 
-  const btns = el.querySelector(".ranges"), view = el.querySelector(".view");
-  const summary = el.querySelector(".summary");
-  const summarize = r => {
-    const t = tally(m, goal.floor, r.start, r.end);
-    const line = x => `<b>${x.sat}</b> of ${x.days} days sat · <b>${x.met}</b> at ${goal.floor}+ · ` +
-      `<b>${Math.round(x.avg)}</b> min/day avg`;
-    const soFar = r.end > today ? " so far" : "";
-    let html = `<div>${r.label}${soFar}: ${line(t)}</div>`;
-    if (r.prev) html += `<div class="prev">Last ${r.name}: ${line(tally(m, goal.floor, ...r.prev))}</div>`;
-    summary.innerHTML = html;
-  };
+  const btns = el.querySelector(".ranges"), view = el.querySelector(".view"), summary = el.querySelector(".summary");
   const show = r => {
     for (const b of btns.children) b.setAttribute("aria-pressed", b.textContent === r.label);
-    summarize(r);
-    view.replaceChildren(r.kind === "bars" ? bars(m, goal.floor, r.start, r.end) : yearGrid(m, goal.floor, r.start, r.end));
+    const soFar = r.end > today ? " so far" : "";
+    summary.innerHTML = `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
+      (r.prev ? `<div class="prev">Last ${r.name}: ${k.line(...r.prev)}</div>` : "");
+    el.querySelector(".legend").innerHTML = r.kind === "grid" && k.gridLegend ? k.gridLegend : k.legend;
+    view.replaceChildren(r.kind === "bars" ? bars(k, r.start, r.end) : yearGrid(k, r.start, r.end));
   };
   for (const r of RANGES) {
     const b = document.createElement("button"); b.textContent = r.label;

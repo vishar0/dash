@@ -3,7 +3,7 @@
 // Secrets: SHARED_SECRET (sent by the app as the x-dash-secret header) and
 // GITHUB_TOKEN (fine-grained, vishar0/dash only, Contents: read and write).
 
-const METRICS = ["mindful_minutes"];
+const METRICS = ["mindful_minutes", "dietary_energy", "protein", "carbohydrates", "total_fat"];
 
 export default {
   async fetch(request, env) {
