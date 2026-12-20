@@ -61,6 +61,10 @@ To watch incoming syncs: `npx wrangler tail` in `worker/`.
 
 To add a metric later: add its Health Auto Export name to `METRICS` in `worker/worker.js` and `scripts/ingest_hae.py`, then `npx wrangler deploy`.
 
+## Reading
+
+Goodreads shut off its shelf RSS feeds in late 2026, so books are logged by message instead: tell a Claude Code session on this repo "finished <book> today", and it adds the book to `public/data/reading.json` and pushes, following `CLAUDE.md`. The writing card reads the blog's Atom feed directly in the browser.
+
 ## Hosting on GitHub Pages (`vishar0.github.io/dash` or `vish-da.sh`)
 
 Paths are relative, so the same page works on both a project subpath and a custom root domain:

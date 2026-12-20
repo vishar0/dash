@@ -123,6 +123,7 @@
   .weeks.year { gap: 3px; }
   .posts { margin-top: 12px !important; }
   .posts li.none { color: var(--muted); }
+  .posts .by { color: var(--muted); font-size: 13px; margin-left: 6px; }
   .posts li.links { gap: 16px; font-size: 13px; padding-top: 6px; }
   .posts li.links a { color: var(--muted); text-decoration: none; }
   .posts li.links a:hover { color: var(--text); }
@@ -131,7 +132,8 @@
   .cell.wk { width: 22px; height: 22px; border-radius: 4px; }
   .posts { list-style: none; padding: 0; margin: 0; font-size: 14px; }
   .posts li { display: flex; gap: 12px; padding: 3px 0; }
-  .posts li span { color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
+  .posts li[hidden] { display: none; }
+  .posts li > span { color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
   .posts a { color: var(--text); }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .tip {
@@ -176,6 +178,8 @@ const GOALS = [
   { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
   { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
+  { kind: "books", name: "reading", title: "", file: "data/reading.json",
+    archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -459,6 +463,57 @@ for (const r of RANGES) {
   b.onclick = () => pickRange(r); rangeBar.appendChild(b);
 }
 
+// "this week", "this month", "in Q1", "in 2027"
+const inPeriod = r => r.name === "week" ? "this week" : r.name === "month" ? "this month" : "in " + r.label;
+// Dated list, newest first: 5 shown, the rest behind "Show all", then a link to the full archive.
+function cappedList(list, items, empty, archive, archiveLabel, CAP = 5) {
+  const fmt = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  list.innerHTML = (items.length ? items.map((it, i) =>
+      `<li${i >= CAP ? ' class="more" hidden' : ""}><span>${fmt(it.date)}</span><div>${it.html}</div></li>`).join("")
+    : `<li class="none">${empty}</li>`) +
+    `<li class="links">${items.length > CAP ? `<button>Show all ${items.length}</button>` : ""}<a href="${archive}">${archiveLabel}</a></li>`;
+  const more = list.querySelector(".links button");
+  if (more) more.onclick = () => { for (const li of list.querySelectorAll(".more")) li.hidden = false; more.remove(); };
+}
+
+// ---- reading card (books logged by message; see CLAUDE.md) ----------------
+async function renderBooks(goal) {
+  const books = (await (await fetch(goal.file, { cache: "no-store" })).json()).books.map(b => {
+    const [y, m, d] = b.read.split("-").map(Number); return { ...b, date: new Date(y, m - 1, d) };
+  });
+  const between = (start, end) => books.filter(b => b.date >= start && b.date <= end);
+  const monthStart = new Date(Y, M, 1);
+  const ytd = between(yearStart, today).length, month = between(monthStart, today).length;
+  const lastMonth = between(new Date(Y, M - 1, 1), new Date(Y, M, 0)).length;
+  const plural = n => `book${n === 1 ? "" : "s"}`;
+
+  const el = document.createElement("section");
+  el.className = "goal";
+  el.innerHTML = `
+    <h2>${goal.title || goal.name}</h2>
+    <div class="nums" style="--cols:1">
+      <div></div><div class="head main">Books finished</div>
+      <div class="row">Since Jan 1</div>
+      <div class="val main"><b>${ytd}</b><span>${plural(ytd)}</span></div>
+      <div class="row">This month</div>
+      <div class="val main"><b>${month}</b><span>${plural(month)}</span><div class="prev">last month ${lastMonth}</div></div>
+    </div>
+    <div class="summary" style="margin-top:28px"></div>
+    <ul class="posts books"></ul>`;
+  const summary = el.querySelector(".summary"), list = el.querySelector(".posts");
+  const line = (start, end) => { const n = between(start, end).length; return `<b>${n}</b> ${plural(n)} finished`; };
+  const show = r => {
+    const soFar = r.end > today ? " so far" : "";
+    summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
+      (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
+    cappedList(list, between(r.start, r.end).map(b => ({ date: b.date,
+      html: `<a href="${b.url}">${b.title}</a> <span class="by">${b.author}</span>` })),
+      `No books finished yet ${inPeriod(r)}`, goal.archive, "All books on Goodreads →");
+  };
+  views.push(show); show(currentRange);
+  return collapsible(el, goal, `${ytd} ${plural(ytd)} since Jan 1 · this month ${month}`);
+}
+
 // ---- writing card (blog feed) --------------------------------------------
 async function renderPosts(goal) {
   const xml = new DOMParser().parseFromString(await (await fetch(goal.feed, { cache: "no-store" })).text(), "application/xml");
@@ -525,16 +580,8 @@ async function renderPosts(goal) {
     const soFar = r.end > today ? " so far" : "";
     summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
-    // Newest 5 posts in the period; the rest behind "Show all".
-    const inRange = postsIn(r.start, r.end), CAP = 5;
-    const item = (p, hidden) =>
-      `<li${hidden ? ' class="more" hidden' : ""}><span>${p.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
-       <a href="${p.url}">${p.title}</a></li>`;
-    list.innerHTML = (inRange.length ? inRange.map((p, i) => item(p, i >= CAP)).join("")
-      : `<li class="none">No posts yet ${r.name === "week" ? "this week" : r.name === "month" ? "this month" : "in " + r.label}</li>`) +
-      `<li class="links">${inRange.length > CAP ? `<button>Show all ${inRange.length}</button>` : ""}<a href="${goal.archive}">All posts →</a></li>`;
-    const more = list.querySelector(".links button");
-    if (more) more.onclick = () => { for (const li of list.querySelectorAll(".more")) li.hidden = false; more.remove(); };
+    cappedList(list, postsIn(r.start, r.end).map(p => ({ date: p.date, html: `<a href="${p.url}">${p.title}</a>` })),
+      `No posts yet ${inPeriod(r)}`, goal.archive, "All posts →");
   };
   views.push(show); show(currentRange);
   return collapsible(el, goal, `${ytdMet} of ${ytdWeeks.length} weeks with a post · this week ${thisWeek ? "posted" : "not yet"}`);
@@ -543,6 +590,7 @@ async function renderPosts(goal) {
 // ---- goal card -----------------------------------------------------------
 async function render(goal) {
   if (goal.kind === "posts") return renderPosts(goal);
+  if (goal.kind === "books") return renderBooks(goal);
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
   const k = KINDS[goal.kind](goal, data);
 
