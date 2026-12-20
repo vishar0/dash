@@ -152,7 +152,6 @@ def main() -> int:
     for sess in sessions:
         days[sess["date"]] = round(days.get(sess["date"], 0) + sess["durationMinutes"], 1)
     payload = {
-        "isSample": False,
         "updatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "units": "min",
         "days": dict(sorted(days.items())),

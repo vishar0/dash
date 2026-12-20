@@ -258,7 +258,7 @@ async function render(goal) {
       </div>
       <div>${(n.ytd.mins / 60).toFixed(1)} h since Jan 1</div>
     </div>
-    ${data.isSample ? '<div class="note">Sample data until the first Apple Health sync.</div>' : ""}`;
+`;
 
   const btns = el.querySelector(".ranges"), view = el.querySelector(".view");
   const summary = el.querySelector(".summary");
