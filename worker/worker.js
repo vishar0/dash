@@ -21,6 +21,10 @@ export default {
         units: m.units,
         data: (m.data ?? []).map(d => ({ date: d.date, qty: d.qty })),
       }));
+    console.log("sections:", Object.keys(body?.data ?? body ?? {}).map(k => {
+      const v = (body.data ?? body)[k];
+      return `${k}(${Array.isArray(v) ? v.length : typeof v})`;
+    }).join(", "));
     console.log("received:", received.map(m => `${m.name}(${m.data?.length ?? 0})`).join(", ") || "nothing");
     if (!metrics.length) return new Response("no dashboard metrics in payload\n");
 
