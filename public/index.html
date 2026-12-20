@@ -20,7 +20,7 @@
     --fat: #00b894;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       color-scheme: dark;
       --bg: #191919;
       --text: #efefef;
@@ -35,6 +35,20 @@
       --fat: #00a888;
     }
   }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #191919;
+    --text: #efefef;
+    --muted: #9c9c9c;
+    --faint: #666666;
+    --line: #2c2c2c;
+    --none: #2c2c2c;
+    --some: #45536a;
+    --met: #519ced;
+    --protein: #338ced;
+    --carbs: #e76624;
+    --fat: #00a888;
+  }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
@@ -44,7 +58,7 @@
   header h1 { font-size: 20px; font-weight: 600; margin: 0; }
   header .sub { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
   .goal { border-top: 1px solid var(--line); padding: 16px 0 28px; }
-  #goals { margin-top: 16px; }
+  #goals { margin-top: 8px; }
   .goal h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; cursor: pointer; user-select: none;
     display: flex; align-items: baseline; gap: 10px; }
   .goal h2::before { content: "▾"; color: var(--muted); font-size: 14px; width: 12px; }
@@ -58,6 +72,11 @@
   header .all { position: absolute; right: 0; bottom: 0; display: flex; gap: 4px; }
   header .all button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 2px 4px; }
   header .all button:hover { color: var(--text); }
+  header .themes { display: flex; gap: 2px; }
+  header .themes button { padding: 3px; line-height: 0; border-radius: 4px; color: var(--faint); }
+  header .themes button[aria-pressed="true"] { color: var(--text); background: var(--line); }
+  header .themes svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+  header .all .sep { color: var(--faint); font-size: 12px; }
 
   /* 2x2 numbers */
   .nums { display: grid; grid-template-columns: auto repeat(var(--cols, 2), 1fr); gap: 6px 20px; align-items: baseline; max-width: 100%; overflow-x: auto; }
@@ -71,7 +90,9 @@
   .nums .val span { color: var(--muted); font-size: 13px; margin-left: 4px; }
 
   /* range buttons */
-  .ranges { display: flex; gap: 4px; margin: 28px 0 12px; }
+  .ranges { display: flex; gap: 4px; position: sticky; top: 0; z-index: 2; background: var(--bg);
+    margin: 20px 0 0; padding: 8px 0; }
+  .view, .weeks { margin-top: 28px; }
   .ranges button {
     font: inherit; font-size: 13px; color: var(--muted); background: none;
     border: 1px solid var(--line); border-radius: 6px; padding: 3px 10px; cursor: pointer;
@@ -97,8 +118,16 @@
   .summary .prev { color: var(--faint); }
   .summary .prev b { color: var(--muted); }
   .summary b { color: var(--text); font-weight: 600; }
-  .weeks-label, .posts-label { color: var(--muted); font-size: 12px; margin: 24px 0 6px; }
-  .weeks { display: flex; gap: 4px; }
+  .weeks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .weeks.year .cell.wk { width: 10px; height: 10px; border-radius: 2px; }
+  .weeks.year { gap: 3px; }
+  .posts { margin-top: 12px !important; }
+  .posts li.none { color: var(--muted); }
+  .posts li.links { gap: 16px; font-size: 13px; padding-top: 6px; }
+  .posts li.links a { color: var(--muted); text-decoration: none; }
+  .posts li.links a:hover { color: var(--text); }
+  .posts li.links button { font: inherit; color: var(--muted); background: none; border: none; padding: 0; cursor: pointer; }
+  .posts li.links button:hover { color: var(--text); }
   .cell.wk { width: 22px; height: 22px; border-radius: 4px; }
   .posts { list-style: none; padding: 0; margin: 0; font-size: 14px; }
   .posts li { display: flex; gap: 12px; padding: 3px 0; }
@@ -116,13 +145,28 @@
   <header>
     <h1>vish dash</h1>
     <p class="sub">2027 personal wellbeing goals</p>
-    <div class="all"><button id="expand-all">Expand all</button><button id="collapse-all">Collapse all</button></div>
+    <div class="all"><button id="fold-all">Collapse all</button><span class="sep">·</span><span class="themes" role="group" aria-label="Theme">
+      <button data-theme-btn="auto" title="Auto (follow device)" aria-label="Auto theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"/></svg></button>
+      <button data-theme-btn="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></button>
+      <button data-theme-btn="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg></button>
+    </span></div>
   </header>
+  <div class="ranges" id="ranges" role="group" aria-label="Period"></div>
   <div id="goals"></div>
 </main>
 <div class="tip" id="tip"></div>
 
 <script>
+// Theme: auto (follows the device), light or dark; remembered in this browser.
+function applyTheme(t) {
+  if (t === "auto") document.documentElement.removeAttribute("data-theme");
+  else document.documentElement.setAttribute("data-theme", t);
+  for (const b of document.querySelectorAll("[data-theme-btn]")) b.setAttribute("aria-pressed", b.dataset.themeBtn === t);
+  localStorage.setItem("dash-theme", t);
+}
+for (const b of document.querySelectorAll("[data-theme-btn]")) b.onclick = () => applyTheme(b.dataset.themeBtn);
+applyTheme(localStorage.getItem("dash-theme") || "auto");
+
 // One entry per goal. Write each goal's sentence in `title`.
 //   kind "minutes":   data { days: { "YYYY-MM-DD": minutes } }, floor = minutes for a full day
 //   kind "nutrition": data { days: { "YYYY-MM-DD": { kcal, protein, carbs, fat } } },
@@ -131,7 +175,7 @@
 const GOALS = [
   { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
-  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml" },
+  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -380,19 +424,40 @@ function collapsible(el, goal, brief) {
   h2.addEventListener("click", () => {
     el.classList.toggle("collapsed");
     el.classList.contains("collapsed") ? folded.add(goal.name) : folded.delete(goal.name);
-    saveFolds();
+    saveFolds(); updateFoldAll();
   });
   return el;
+}
+// One button: "Collapse all" while any card is open, otherwise "Expand all".
+function updateFoldAll() {
+  const anyOpen = [...document.querySelectorAll(".goal")].some(el => !el.classList.contains("collapsed"));
+  document.getElementById("fold-all").textContent = anyOpen ? "Collapse all" : "Expand all";
 }
 function setAll(collapse) {
   for (const el of document.querySelectorAll(".goal")) {
     el.classList.toggle("collapsed", collapse);
     collapse ? folded.add(el.dataset.name) : folded.delete(el.dataset.name);
   }
-  saveFolds();
+  saveFolds(); updateFoldAll();
 }
-document.getElementById("expand-all").onclick = () => setAll(false);
-document.getElementById("collapse-all").onclick = () => setAll(true);
+document.getElementById("fold-all").onclick = () =>
+  setAll(document.getElementById("fold-all").textContent === "Collapse all");
+
+// ---- shared period buttons ------------------------------------------------
+// One row of buttons drives every card; the choice is remembered in this browser.
+const views = [];
+let currentRange = RANGES.find(r => r.name === localStorage.getItem("dash-range")) || RANGES[1];
+const rangeBar = document.getElementById("ranges");
+function pickRange(r) {
+  currentRange = r; localStorage.setItem("dash-range", r.name);
+  for (const b of rangeBar.children) b.setAttribute("aria-pressed", b.dataset.range === r.name);
+  for (const show of views) show(r);
+}
+for (const r of RANGES) {
+  const b = document.createElement("button"); b.textContent = r.label; b.dataset.range = r.name;
+  b.setAttribute("aria-pressed", r === currentRange);
+  b.onclick = () => pickRange(r); rangeBar.appendChild(b);
+}
 
 // ---- writing card (blog feed) --------------------------------------------
 async function renderPosts(goal) {
@@ -404,24 +469,31 @@ async function renderPosts(goal) {
   })).sort((a, b) => b.date - a.date);
   const weekKey = d => iso(mondayOf(d));
   const postWeeks = new Set(posts.map(p => weekKey(p.date)));
+  // A week (Mon-Sun) belongs to the period containing its Thursday (the ISO rule),
+  // so weeks that straddle two months or years count once.
   const weeksBetween = (start, end) => {
     const out = [];
-    for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) out.push(d);
+    for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) {
+      const thu = addDays(d, 3);
+      if (thu >= start && thu <= end) out.push(d);
+    }
     return out;
   };
-  const ytdWeeks = weeksBetween(yearStart, today);
+  const soFarWeeks = (start, end) => weeksBetween(start, end).filter(w => w <= today);
+  const ytdWeeks = soFarWeeks(yearStart, yearEnd);
   const ytdMet = ytdWeeks.filter(w => postWeeks.has(iso(w))).length;
   const ytdPosts = posts.filter(p => p.date >= yearStart && p.date <= today).length;
   const thisWeek = posts.filter(p => weekKey(p.date) === iso(weekStart)).length;
   const lastWeekPosted = postWeeks.has(iso(lastWeek[0]));
-  const qStart = RANGES[2].start, qEnd = RANGES[2].end;
+  const postsIn = (start, end) => posts.filter(p => p.date >= start && p.date <= end);
+  const line = (start, end) => {
+    const wks = soFarWeeks(start, end);
+    const met = wks.filter(w => postWeeks.has(iso(w))).length;
+    return `<b>${met}</b> of ${wks.length} week${wks.length === 1 ? "" : "s"} with a post · <b>${postsIn(start, end).length}</b> posts`;
+  };
 
   const el = document.createElement("section");
   el.className = "goal";
-  const qPosts = posts.filter(p => p.date >= qStart && p.date <= qEnd);
-  const list = (qPosts.length ? qPosts : posts.slice(0, 1)).map(p =>
-    `<li><span>${p.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
-     <a href="${p.url}">${p.title}</a></li>`).join("");
   el.innerHTML = `
     <h2>${goal.title || goal.name}</h2>
     <div class="nums" style="--cols:2">
@@ -433,20 +505,38 @@ async function renderPosts(goal) {
       <div class="val main"><b>${thisWeek ? "Yes" : "Not yet"}</b><div class="prev">last week ${lastWeekPosted ? "yes" : "no"}</div></div>
       <div class="val"><b>${thisWeek}</b><span>posts</span></div>
     </div>
-    <div class="weeks-label">${RANGES[2].label}, one square per week</div>
     <div class="weeks"></div>
+    <div class="summary"></div>
     <div class="foot"><div class="legend"><span><i style="background:var(--met)"></i>week with a post</span></div></div>
-    <div class="posts-label">${qPosts.length ? `Posts in ${RANGES[2].label}` : "Latest post"}</div>
-    <ul class="posts">${list || "<li>No posts yet</li>"}</ul>`;
+    <ul class="posts"></ul>`;
   const strip = el.querySelector(".weeks");
-  for (const w of weeksBetween(qStart, qEnd)) {
-    const c = document.createElement("div"); c.className = "cell wk";
-    if (w > today) c.classList.add("future");
-    else if (postWeeks.has(iso(w))) c.classList.add("met");
-    const n = posts.filter(p => weekKey(p.date) === iso(w)).length;
-    if (w <= today) hover(c, `Week of ${w.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${n ? n + " post" + (n > 1 ? "s" : "") : "no post"}`);
-    strip.appendChild(c);
-  }
+  const summary = el.querySelector(".summary"), list = el.querySelector(".posts");
+  const show = r => {
+    strip.replaceChildren();
+    strip.classList.toggle("year", r.kind === "grid");
+    for (const w of weeksBetween(r.start, r.end)) {
+      const c = document.createElement("div"); c.className = "cell wk";
+      if (w > today) c.classList.add("future");
+      else if (postWeeks.has(iso(w))) c.classList.add("met");
+      const n = posts.filter(p => weekKey(p.date) === iso(w)).length;
+      if (w <= today) hover(c, `Week of ${w.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${n ? n + " post" + (n > 1 ? "s" : "") : "no post"}`);
+      strip.appendChild(c);
+    }
+    const soFar = r.end > today ? " so far" : "";
+    summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
+      (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
+    // Newest 5 posts in the period; the rest behind "Show all".
+    const inRange = postsIn(r.start, r.end), CAP = 5;
+    const item = (p, hidden) =>
+      `<li${hidden ? ' class="more" hidden' : ""}><span>${p.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+       <a href="${p.url}">${p.title}</a></li>`;
+    list.innerHTML = (inRange.length ? inRange.map((p, i) => item(p, i >= CAP)).join("")
+      : `<li class="none">No posts yet ${r.name === "week" ? "this week" : r.name === "month" ? "this month" : "in " + r.label}</li>`) +
+      `<li class="links">${inRange.length > CAP ? `<button>Show all ${inRange.length}</button>` : ""}<a href="${goal.archive}">All posts →</a></li>`;
+    const more = list.querySelector(".links button");
+    if (more) more.onclick = () => { for (const li of list.querySelectorAll(".more")) li.hidden = false; more.remove(); };
+  };
+  views.push(show); show(currentRange);
   return collapsible(el, goal, `${ytdMet} of ${ytdWeeks.length} weeks with a post · this week ${thisWeek ? "posted" : "not yet"}`);
 }
 
@@ -461,31 +551,26 @@ async function render(goal) {
   el.innerHTML = `
     <h2>${goal.title || goal.name}</h2>
     <div class="nums" style="--cols:${k.cols}">${k.nums}</div>
-    <div class="ranges"></div>
     <div class="view"></div>
     <div class="summary"></div>
     <div class="foot"><div class="legend">${k.legend}</div><div>${k.foot}</div></div>`;
 
-  const btns = el.querySelector(".ranges"), view = el.querySelector(".view"), summary = el.querySelector(".summary");
+  const view = el.querySelector(".view"), summary = el.querySelector(".summary");
   const show = r => {
-    for (const b of btns.children) b.setAttribute("aria-pressed", b.textContent === r.label);
     const soFar = r.end > today ? " so far" : "";
     summary.innerHTML = `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${k.line(...r.prev)}</div>` : "");
     el.querySelector(".legend").innerHTML = r.kind === "grid" && k.gridLegend ? k.gridLegend : k.legend;
     view.replaceChildren(r.kind === "bars" ? bars(k, r.start, r.end) : yearGrid(k, r.start, r.end));
   };
-  for (const r of RANGES) {
-    const b = document.createElement("button"); b.textContent = r.label;
-    b.onclick = () => show(r); btns.appendChild(b);
-  }
-  show(RANGES[1]);
+  views.push(show); show(currentRange);
   return collapsible(el, goal, k.brief);
 }
 
 (async () => {
   const root = document.getElementById("goals");
   for (const g of GOALS) root.appendChild(await render(g));
+  updateFoldAll();
 })();
 </script>
 </body>
