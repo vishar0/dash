@@ -18,6 +18,7 @@
     --protein: #257de0;
     --carbs: #f47230;
     --fat: #00b894;
+    --strength: var(--protein); --cardio: var(--carbs); --mobility: var(--fat);
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -91,8 +92,13 @@
   .nums .val span { color: var(--muted); font-size: 13px; margin-left: 4px; }
 
   /* range buttons */
-  .ranges { display: flex; gap: 4px; position: sticky; top: 0; z-index: 2; background: var(--bg);
-    margin: 20px 0 0; padding: 8px 0; }
+  .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 16px 0 0; padding: 6px 0 8px; }
+  .ranges { display: flex; gap: 4px; }
+  .folds { display: flex; gap: 4px; margin: 0 0 6px -4px; }
+  .folds button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 2px 4px; }
+  .folds button:hover:not(:disabled) { color: var(--text); }
+  .folds button:disabled { color: var(--faint); cursor: default; }
+  .folds .sep { color: var(--faint); font-size: 12px; }
   .view, .weeks { margin-top: 28px; }
   .ranges button {
     font: inherit; font-size: 13px; color: var(--muted); background: none;
@@ -151,13 +157,16 @@
   <header>
     <h1>vish dash</h1>
     <p class="sub">2027 personal wellbeing goals</p>
-    <div class="all"><button id="collapse-all">Collapse all</button><span class="sep">·</span><button id="expand-all">Expand all</button><span class="sep">·</span><span class="themes" role="group" aria-label="Theme">
+    <div class="all"><span class="themes" role="group" aria-label="Theme">
       <button data-theme-btn="auto" title="Auto (follow device)" aria-label="Auto theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"/></svg></button>
       <button data-theme-btn="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></button>
       <button data-theme-btn="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg></button>
     </span></div>
   </header>
-  <div class="ranges" id="ranges" role="group" aria-label="Period"></div>
+  <div class="controls">
+    <div class="folds"><button id="collapse-all">Collapse all</button><span class="sep">·</span><button id="expand-all">Expand all</button></div>
+    <div class="ranges" id="ranges" role="group" aria-label="Period"></div>
+  </div>
   <div id="goals"></div>
 </main>
 <div class="tip" id="tip"></div>
@@ -183,6 +192,7 @@ const GOALS = [
   { kind: "winddown", name: "wind-down", title: "", file: "data/winddown.json" },
   { kind: "sleep", name: "sleep", title: "", file: "data/sleep.json" },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
+  { kind: "training", name: "training", title: "", file: "data/training.json", strength: 4, cardio: 90, mobility: 15 },
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
   { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
@@ -422,6 +432,66 @@ const KINDS = {
       gridLegend: `<span><i style="background:var(--met)"></i>asleep</span>`,
       foot: "",
       brief: ytd.n ? `${hm(ytd.asleep)} asleep avg · ${clock(ytd.fell)}–${clock(ytd.woke)} · this week ${v(wk, x => hm(x.asleep))}` : "no sleep data yet",
+    };
+  },
+  // Training from Watch workouts (via Health): {"2027-01-03": [{"type": "Indoor Cycling",
+  // "kind": "cardio", "min": 45, "start": "18:00"}]}. Weekly targets for strength
+  // sessions and cardio minutes; mobility counts days with goal.mobility+ minutes.
+  training(goal, data) {
+    const T = { strength: goal.strength, cardio: goal.cardio, mobility: goal.mobility };
+    const list = d => data.days?.[iso(d)] || [];
+    const sum = (d, kind) => list(d).filter(w => w.kind === kind).reduce((a, w) => a + w.min, 0);
+    const count = (d, kind) => list(d).filter(w => w.kind === kind).length;
+    const tally = (start, end) => {
+      let days = 0, strength = 0, smin = 0, cardio = 0, csess = 0, mob = 0, mmin = 0;
+      eachDay(start, end, d => {
+        days++; strength += count(d, "strength"); smin += sum(d, "strength");
+        cardio += sum(d, "cardio"); csess += count(d, "cardio");
+        mmin += sum(d, "mobility"); if (sum(d, "mobility") >= T.mobility) mob++;
+      });
+      return { days, strength, smin, cardio, csess, mob, mmin };
+    };
+    // Weeks (Mon-Sun) since Jan 1 that hit the weekly targets; this week only once it's over.
+    const weeksHit = () => {
+      let weeks = 0, s = 0, c = 0;
+      for (let w = mondayOf(yearStart); addDays(w, 6) < weekStart; w = addDays(w, 7)) {
+        const x = tally(w < yearStart ? yearStart : w, addDays(w, 6)); weeks++;
+        if (x.strength >= T.strength) s++; if (x.cardio >= T.cardio) c++;
+      }
+      return { weeks, s, c };
+    };
+    const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek), wh = weeksHit();
+    const COLORS = { strength: "var(--strength)", cardio: "var(--cardio)", mobility: "var(--mobility)", other: "var(--some)" };
+    return {
+      cols: 3,
+      nums: `
+        <div></div><div class="head main">Strength · ${T.strength}×/week</div>
+        <div class="head main">Cardio · ${T.cardio} min/week</div><div class="head main">Mobility · ${T.mobility} min/day</div>
+        <div class="row">Since Jan 1</div>
+        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">${ytd.strength} sessions · ${num(ytd.smin / 60)} h</div></div>
+        <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">${num(ytd.cardio)} min · ${ytd.csess} sessions</div></div>
+        <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">${num(ytd.mmin / 60)} h</div></div>
+        <div class="row">This week</div>
+        <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
+        <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>
+        <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.mob} of 7</div></div>`,
+      line: (start, end) => { const x = tally(start, end);
+        return `<b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio · mobility <b>${x.mob}</b> of ${x.days} days`; },
+      scale: { step: 30, min: 60, fmt: x => x ? `${x} min` : "0" },
+      bar: d => {
+        const ws = list(d), total = ws.reduce((a, w) => a + w.min, 0);
+        const order = ["strength", "cardio", "mobility", "other"];
+        return { total, segs: order.map(k => ({ v: sum(d, k), color: COLORS[k] })).filter(s => s.v > 0),
+          tip: `${fmtDay(d)} · ` + (ws.length ? ws.map(w => `${w.type} ${w.min} min`).join(" · ") : "no workouts") };
+      },
+      cell: d => count(d, "strength") || sum(d, "cardio") ? "met" : list(d).length ? "some" : "",
+      legend: `<span><i style="background:var(--strength)"></i>strength</span>
+               <span><i style="background:var(--cardio)"></i>cardio</span>
+               <span><i style="background:var(--mobility)"></i>mobility</span>`,
+      gridLegend: `<span><i style="background:var(--some)"></i>mobility or other only</span>
+                   <span><i style="background:var(--met)"></i>strength or cardio</span>`,
+      foot: "",
+      brief: `this week strength ${wk.strength} of ${T.strength} · cardio ${num(wk.cardio)} of ${T.cardio} min · mobility ${wk.mob} of ${wk.days} days`,
     };
   },
 };

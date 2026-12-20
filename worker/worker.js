@@ -1,7 +1,7 @@
 // Two endpoints, both checked against SHARED_SECRET (the x-dash-secret header):
 //
-//   POST /          Health Auto Export's REST API posts. Keeps the metrics the
-//                   dashboard uses and dispatches them to GitHub (event: health-sync).
+//   POST /          Health Auto Export's REST API posts. Keeps the metrics and the
+//                   workouts the dashboard uses and dispatches them (event: health-sync).
 //   POST /checkin   The morning check-in Shortcut: {"screens": true, "journal": false}
 //                   about last night. Dispatches event: checkin.
 //
@@ -37,9 +37,15 @@ export default {
           ? Object.fromEntries(SLEEP_FIELDS.filter(k => d[k] != null).map(k => [k, d[k]]))
           : { date: d.date, qty: d.qty }),
       }));
-    console.log("received:", received.map(m => `${m.name}(${m.data?.length ?? 0})`).join(", ") || "nothing");
-    if (!metrics.length) return new Response("no dashboard metrics in payload\n");
-    return dispatch(env, "health-sync", { metrics });
+    // Workouts: only what the training card needs (no heart-rate or route samples).
+    const workouts = (body?.data?.workouts ?? []).map(w => ({
+      id: w.id, name: w.name, start: w.start, end: w.end,
+      duration: typeof w.duration === "object" ? w.duration?.qty : w.duration,
+    })).filter(w => w.name && w.start);
+    console.log("received:", received.map(m => `${m.name}(${m.data?.length ?? 0})`).join(", ") || "no metrics",
+      `· workouts(${workouts.length})`);
+    if (!metrics.length && !workouts.length) return new Response("no dashboard data in payload\n");
+    return dispatch(env, "health-sync", { metrics, workouts });
   },
 };
 

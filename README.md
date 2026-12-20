@@ -69,6 +69,10 @@ An iPhone Shortcut, run when the morning alarm is stopped, asks two Yes/No quest
 
 Turn on **Sleep Analysis** in Health Auto Export's metrics. The Worker forwards it with the other metrics, and `scripts/ingest_hae.py` writes `public/data/sleep.json`, one entry per night keyed by the evening it began. Awake stretches appear on the chart only if the app sends one record per sleep stage (Summarize Data off); with whole-night records, the bars have no gaps.
 
+## Training (Apple Watch workouts)
+
+In Health Auto Export, include **Workouts** in the REST API export. The Worker forwards each workout's name, start and end; `scripts/ingest_hae.py` sorts them into strength, cardio, mobility or other by name (see `KINDS`) and writes `public/data/training.json`, one list per day. Peloton rides that land twice (Peloton and the Watch) count once. Targets live in the training goal in `public/index.html`: 4 strength sessions and 90 cardio minutes a week, 15 mobility minutes a day.
+
 ## Reading
 
 Goodreads shut off its shelf RSS feeds in late 2026, so books are logged by message instead: tell a Claude Code session on this repo "finished <book> today", and it adds the book to `public/data/reading.json` and pushes, following `CLAUDE.md`. The writing card reads the blog's Atom feed directly in the browser.

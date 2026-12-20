@@ -15,6 +15,8 @@ Data files:
                                             "asleep": 412, "awake": [["2027-01-04T02:10", "2027-01-04T02:25"]]}}}
                    keyed by the evening the night began; asleep in minutes; awake stretches
                    only when Health Auto Export sends one record per sleep stage
+  training.json    {"days": {"2027-01-03": [{"type": "Indoor Cycling", "kind": "cardio", "min": 45, "start": "07:10"}]}}
+                   one list of workouts per day; kind is strength, cardio, mobility or other
 
 Usage (the deploy workflow runs this):
   python3 scripts/ingest_hae.py payload.json
@@ -48,7 +50,53 @@ UNITS = {
     "meditation.json": "min",
     "nutrition.json": {"kcal": "kcal", "protein": "g", "carbs": "g", "fat": "g", "fiber": "g", "satfat": "g"},
     "sleep.json": {"asleep": "min"},
+    "training.json": {"min": "min"},
 }
+
+# ---- workouts ---------------------------------------------------------------
+# Watch / Health workout names -> what the training card counts them as.
+KINDS = {
+    "strength": ["strength", "core training", "gymnastics", "cross training", "calisthenics"],
+    "cardio": ["cycling", "running", "run", "rowing", "elliptical", "high intensity interval", "hiit",
+               "stair", "swimming", "jump rope", "kickboxing", "boxing", "cardio", "hiking", "skiing"],
+    "mobility": ["flexibility", "yoga", "cooldown", "mobility", "stretch", "pilates"],
+}
+
+
+def workout_kind(name: str) -> str:
+    n = name.lower()
+    for kind, words in KINDS.items():
+        if any(w in n for w in words):
+            return kind
+    return "other"
+
+
+def training_days(workouts: list[dict]) -> dict[str, list]:
+    """Workouts grouped by the day they started. When two workouts of the same kind
+    overlap (say a Peloton ride logged by both Peloton and the Watch), keep the longer."""
+    found = []
+    for w in workouts:
+        start = local(w["start"])
+        end = local(w["end"]) if w.get("end") else None
+        mins = (end - start).total_seconds() / 60 if end else float(w.get("duration") or 0) / 60
+        if mins < 1:
+            continue
+        found.append({"type": w["name"], "kind": workout_kind(w["name"]), "min": round(mins),
+                      "_start": start, "_end": end or start + timedelta(minutes=mins)})
+    found.sort(key=lambda x: -x["min"])
+    kept: list[dict] = []
+    for w in found:
+        overlaps = any(k["kind"] == w["kind"] and min(k["_end"], w["_end"]) - max(k["_start"], w["_start"])
+                       > (w["_end"] - w["_start"]) / 2 for k in kept)
+        if not overlaps:
+            kept.append(w)
+    days: dict[str, list] = {}
+    for w in sorted(kept, key=lambda x: x["_start"]):
+        day = w["_start"].date().isoformat()
+        days.setdefault(day, []).append({"type": w["type"], "kind": w["kind"], "min": w["min"],
+                                         "start": w["_start"].strftime("%H:%M")})
+    return days
+
 
 # ---- sleep ------------------------------------------------------------------
 ASLEEP = {"asleep", "core", "deep", "rem", "asleepunspecified", "asleepcore", "asleepdeep", "asleeprem"}
@@ -107,6 +155,16 @@ def sleep_nights(metric: dict) -> dict[str, dict]:
 def main() -> int:
     payload = json.loads(Path(sys.argv[1]).read_text())
     files: dict[str, dict] = {}  # file -> {"old": days, "new": days}
+
+    if payload.get("workouts"):
+        path = DATA_DIR / "training.json"
+        old = json.loads(path.read_text()).get("days", {}) if path.exists() else {}
+        new = copy.deepcopy(old)
+        # Each sync sends every workout of the days it covers, so a day is replaced whole.
+        got = training_days(payload["workouts"])
+        new.update(got)
+        files["training.json"] = {"old": old, "new": new}
+        print(f"workouts: {len(payload['workouts'])} received -> {sum(map(len, got.values()))} kept on {len(got)} days")
 
     for metric in payload.get("metrics", []):
         if metric.get("name") == "sleep_analysis":
