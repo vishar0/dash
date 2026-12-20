@@ -71,7 +71,8 @@
   header { position: relative; }
   header .all { position: absolute; right: 0; bottom: 0; display: flex; gap: 4px; }
   header .all button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 2px 4px; }
-  header .all button:hover { color: var(--text); }
+  header .all button:hover:not(:disabled) { color: var(--text); }
+  header .all button:disabled { color: var(--faint); cursor: default; }
   header .themes { display: flex; gap: 2px; }
   header .themes button { padding: 3px; line-height: 0; border-radius: 4px; color: var(--faint); }
   header .themes button[aria-pressed="true"] { color: var(--text); background: var(--line); }
@@ -150,7 +151,7 @@
   <header>
     <h1>vish dash</h1>
     <p class="sub">2027 personal wellbeing goals</p>
-    <div class="all"><button id="fold-all">Collapse all</button><span class="sep">·</span><span class="themes" role="group" aria-label="Theme">
+    <div class="all"><button id="collapse-all">Collapse all</button><span class="sep">·</span><button id="expand-all">Expand all</button><span class="sep">·</span><span class="themes" role="group" aria-label="Theme">
       <button data-theme-btn="auto" title="Auto (follow device)" aria-label="Auto theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" stroke="none"/></svg></button>
       <button data-theme-btn="light" title="Light" aria-label="Light theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></button>
       <button data-theme-btn="dark" title="Dark" aria-label="Dark theme"><svg viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z"/></svg></button>
@@ -601,10 +602,11 @@ function collapsible(el, goal, brief) {
   });
   return el;
 }
-// One button: "Collapse all" while any card is open, otherwise "Expand all".
+// Collapse all / Expand all: each is dimmed when there is nothing left to do.
 function updateFoldAll() {
-  const anyOpen = [...document.querySelectorAll(".goal")].some(el => !el.classList.contains("collapsed"));
-  document.getElementById("fold-all").textContent = anyOpen ? "Collapse all" : "Expand all";
+  const cards = [...document.querySelectorAll(".goal")];
+  document.getElementById("collapse-all").disabled = cards.every(el => el.classList.contains("collapsed"));
+  document.getElementById("expand-all").disabled = cards.every(el => !el.classList.contains("collapsed"));
 }
 function setAll(collapse) {
   for (const el of document.querySelectorAll(".goal")) {
@@ -613,8 +615,8 @@ function setAll(collapse) {
   }
   saveFolds(); updateFoldAll();
 }
-document.getElementById("fold-all").onclick = () =>
-  setAll(document.getElementById("fold-all").textContent === "Collapse all");
+document.getElementById("collapse-all").onclick = () => setAll(true);
+document.getElementById("expand-all").onclick = () => setAll(false);
 
 // ---- shared period buttons ------------------------------------------------
 // One row of buttons drives every card; the choice is remembered in this browser.
