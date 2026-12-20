@@ -43,15 +43,30 @@
   main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
   header h1 { font-size: 20px; font-weight: 600; margin: 0; }
   header .sub { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
-  .goal { border-top: 1px solid var(--line); margin-top: 28px; padding-top: 24px; }
-  .goal h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; }
+  .goal { border-top: 1px solid var(--line); padding: 16px 0 28px; }
+  #goals { margin-top: 16px; }
+  .goal h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; cursor: pointer; user-select: none;
+    display: flex; align-items: baseline; gap: 10px; }
+  .goal h2::before { content: "▾"; color: var(--muted); font-size: 14px; width: 12px; }
+  .goal.collapsed h2::before { content: "▸"; }
+  .goal h2 .brief { display: none; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .goal.collapsed { padding-bottom: 16px; }
+  .goal.collapsed h2 { margin-bottom: 0; }
+  .goal.collapsed h2 .brief { display: inline; }
+  .goal.collapsed .body { display: none; }
+  header { position: relative; }
+  header .all { position: absolute; right: 0; bottom: 0; display: flex; gap: 4px; }
+  header .all button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 2px 4px; }
+  header .all button:hover { color: var(--text); }
 
   /* 2x2 numbers */
-  .nums { display: grid; grid-template-columns: auto repeat(var(--cols, 2), 1fr); gap: 6px 24px; align-items: baseline; max-width: 640px; }
+  .nums { display: grid; grid-template-columns: auto repeat(var(--cols, 2), 1fr); gap: 6px 20px; align-items: baseline; max-width: 100%; overflow-x: auto; }
   .nums .head { color: var(--muted); font-size: 12px; }
   .nums .row { color: var(--muted); font-size: 13px; }
   .nums .val { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .nums .val b { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .nums .val b { font-size: 17px; font-weight: 500; }
+  .nums .val.main b { font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .nums .head.main { color: var(--text); font-weight: 500; }
   .nums .prev { color: var(--faint); font-size: 12px; margin-top: -4px; }
   .nums .val span { color: var(--muted); font-size: 13px; margin-left: 4px; }
 
@@ -82,6 +97,13 @@
   .summary .prev { color: var(--faint); }
   .summary .prev b { color: var(--muted); }
   .summary b { color: var(--text); font-weight: 600; }
+  .weeks-label, .posts-label { color: var(--muted); font-size: 12px; margin: 24px 0 6px; }
+  .weeks { display: flex; gap: 4px; }
+  .cell.wk { width: 22px; height: 22px; border-radius: 4px; }
+  .posts { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .posts li { display: flex; gap: 12px; padding: 3px 0; }
+  .posts li span { color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
+  .posts a { color: var(--text); }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
   .tip {
     position: fixed; pointer-events: none; background: var(--text); color: var(--bg);
@@ -94,6 +116,7 @@
   <header>
     <h1>vish dash</h1>
     <p class="sub">2027 personal wellbeing goals</p>
+    <div class="all"><button id="expand-all">Expand all</button><button id="collapse-all">Collapse all</button></div>
   </header>
   <div id="goals"></div>
 </main>
@@ -104,9 +127,11 @@
 //   kind "minutes":   data { days: { "YYYY-MM-DD": minutes } }, floor = minutes for a full day
 //   kind "nutrition": data { days: { "YYYY-MM-DD": { kcal, protein, carbs, fat } } },
 //                     logged = a day with at least `logged` kcal
+//   kind "posts":     reads the blog's Atom feed; a week counts if it has a post
 const GOALS = [
   { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
+  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -162,13 +187,13 @@ const KINDS = {
     return {
       cols: 2,
       nums: `
-        <div></div><div class="head">Showed up</div><div class="head">${floor} min</div>
+        <div></div><div class="head main">Showed up</div><div class="head main">${floor} min</div>
         <div class="row">Since Jan 1</div>
-        <div class="val"><b>${ytd.sat}</b><span>of ${ytd.days} days</span></div>
-        <div class="val"><b>${ytd.met}</b><span>of ${ytd.days} days</span></div>
+        <div class="val main"><b>${ytd.sat}</b><span>of ${ytd.days} days</span></div>
+        <div class="val main"><b>${ytd.met}</b><span>of ${ytd.days} days</span></div>
         <div class="row">This week</div>
-        <div class="val"><b>${wk.sat}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.sat} of 7</div></div>
-        <div class="val"><b>${num(wk.avg)}</b><span>min/day avg</span><div class="prev">last week ${num(lw.avg)}</div></div>`,
+        <div class="val main"><b>${wk.sat}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.sat} of 7</div></div>
+        <div class="val main"><b>${num(wk.avg)}</b><span>min/day avg</span><div class="prev">last week ${num(lw.avg)}</div></div>`,
       line: (start, end) => {
         const t = tally(start, end);
         return `<b>${t.sat}</b> of ${t.days} days sat · <b>${t.met}</b> at ${floor}+ · <b>${num(t.avg)}</b> min/day avg`;
@@ -183,6 +208,7 @@ const KINDS = {
       legend: `<span><i style="background:var(--some)"></i>under ${floor} min</span>
                <span><i style="background:var(--met)"></i>${floor}+ min</span>`,
       foot: `${(ytd.mins / 60).toFixed(1)} h since Jan 1`,
+      brief: `${ytd.sat} of ${ytd.days} days · ${ytd.met} at ${floor}+ min · this week ${wk.sat} of ${wk.days}`,
     };
   },
 
@@ -192,39 +218,46 @@ const KINDS = {
     const isLogged = d => (day(d).kcal || 0) >= gate;
     // Averages cover logged days only: an unlogged day isn't a 0-calorie day.
     const tally = (start, end) => {
-      let days = 0, logged = 0, kcal = 0, p = 0, c = 0, f = 0;
+      let days = 0, logged = 0, kcal = 0, p = 0, c = 0, f = 0, fib = 0, sat = 0;
       eachDay(start, end, d => {
         days++;
         if (!isLogged(d)) return;
         const x = day(d); logged++; kcal += x.kcal; p += x.protein || 0; c += x.carbs || 0; f += x.fat || 0;
+        fib += x.fiber || 0; sat += x.satfat || 0;
       });
       const n = logged || 1, mk = p * 4 + c * 4 + f * 9 || 1;
-      return { days, logged, kcal: kcal / n, protein: p / n,
+      return { days, logged, kcal: kcal / n, protein: p / n, fiber: fib / n, satfat: sat / n,
         split: [p * 4 / mk, c * 4 / mk, f * 9 / mk].map(x => Math.round(x * 100)) };
     };
     const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek);
     const dash = (t, s) => t.logged ? s : "–";
     return {
-      cols: 3,
-      nums: `
-        <div></div><div class="head">Logged (${num(gate)}+ kcal)</div><div class="head">Calories</div><div class="head">Protein</div>
+      cols: 5,
+      nums: (() => {
+        const MAC = [["protein", 0], ["fiber", 1], ["satfat", 2]];
+        const macro = (t, name) => dash(t, `<b>${num(t[name])}</b><span>g/day</span>`);
+        const macroPrev = (t, name) => `last week ${dash(t, num(t[name]) + " g")}`;
+        return `
+        <div></div><div class="head main">Logged</div><div class="head">Calories</div>
+        <div class="head">Protein</div><div class="head">Fiber</div><div class="head">Saturated fat</div>
         <div class="row">Since Jan 1</div>
-        <div class="val"><b>${ytd.logged}</b><span>of ${ytd.days} days</span></div>
+        <div class="val main"><b>${ytd.logged}</b><span>of ${ytd.days} days</span></div>
         <div class="val"><b>${dash(ytd, num(ytd.kcal))}</b><span>kcal/day</span></div>
-        <div class="val"><b>${dash(ytd, num(ytd.protein))}</b><span>g/day</span></div>
+        ${MAC.map(([m, i]) => `<div class="val">${macro(ytd, m)}</div>`).join("")}
         <div class="row">This week</div>
-        <div class="val"><b>${wk.logged}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.logged} of 7</div></div>
+        <div class="val main"><b>${wk.logged}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.logged} of 7</div></div>
         <div class="val"><b>${dash(wk, num(wk.kcal))}</b><span>kcal/day</span><div class="prev">last week ${dash(lw, num(lw.kcal))}</div></div>
-        <div class="val"><b>${dash(wk, num(wk.protein))}</b><span>g/day</span><div class="prev">last week ${dash(lw, num(lw.protein))}</div></div>`,
+        ${MAC.map(([m, i]) => `<div class="val">${macro(wk, m)}<div class="prev">${macroPrev(lw, m)}</div></div>`).join("")}`;
+      })(),
       line: (start, end) => {
         const t = tally(start, end);
         const avg = t.logged ? ` · <b>${num(t.kcal)}</b> kcal/day · P ${t.split[0]}% · C ${t.split[1]}% · F ${t.split[2]}%` : "";
         return `<b>${t.logged}</b> of ${t.days} days logged${avg}`;
       },
-      scale: { step: 1000, min: 3000, ref: gate, left: 70, fmt: x => x ? `${num(x)} kcal` : "0" },
+      scale: { step: 1000, min: 3000, left: 70, fmt: x => x ? `${num(x)} kcal` : "0" },
       bar: d => {
         const x = day(d), k = x.kcal || 0;
-        const tipText = k ? `${fmtDay(d)} · ${num(k)} kcal · P ${num(x.protein || 0)} g · C ${num(x.carbs || 0)} g · F ${num(x.fat || 0)} g`
+        const tipText = k ? `${fmtDay(d)} · ${num(k)} kcal · P ${num(x.protein || 0)} g · C ${num(x.carbs || 0)} g · F ${num(x.fat || 0)} g · fiber ${num(x.fiber || 0)} g · sat fat ${num(x.satfat || 0)} g`
           + (k < gate ? " · not counted" : "") : `${fmtDay(d)} · not logged`;
         if (!k) return { total: 0, segs: [], tip: tipText };
         if (k < gate) return { total: k, segs: [{ v: k, color: "var(--some)" }], tip: tipText };
@@ -242,6 +275,7 @@ const KINDS = {
       gridLegend: `<span><i style="background:var(--met)"></i>logged</span>
                <span><i style="background:var(--some)"></i>under ${num(gate)} kcal, not counted</span>`,
       foot: "",
+      brief: `${ytd.logged} of ${ytd.days} days logged · this week ${wk.logged} of ${wk.days}`,
     };
   },
 };
@@ -267,10 +301,10 @@ function bars(k, start, end) {
   };
   for (let v = 0; v <= top; v += sc.step) {
     if (v !== sc.ref) add("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": 1 });
-    if (Math.abs(y(v) - y(sc.ref)) > 10 || v === sc.ref) add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, sc.fmt(v));
+    if (sc.ref == null || Math.abs(y(v) - y(sc.ref)) > 10 || v === sc.ref) add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, sc.fmt(v));
   }
-  add("line", { x1: L, x2: W, y1: y(sc.ref), y2: y(sc.ref), stroke: "var(--faint)", "stroke-width": 1, "stroke-dasharray": "4 3" });
-  if (sc.ref % sc.step) add("text", { x: L - 6, y: y(sc.ref) + 4, "text-anchor": "end" }, sc.fmt(sc.ref));
+  if (sc.ref != null) add("line", { x1: L, x2: W, y1: y(sc.ref), y2: y(sc.ref), stroke: "var(--faint)", "stroke-width": 1, "stroke-dasharray": "4 3" });
+  if (sc.ref != null && sc.ref % sc.step) add("text", { x: L - 6, y: y(sc.ref) + 4, "text-anchor": "end" }, sc.fmt(sc.ref));
 
   let lastLabel = -99;
   days.forEach((d, i) => {
@@ -330,8 +364,95 @@ function yearGrid(k, start, end) {
   return wrap;
 }
 
+// ---- collapsible cards ---------------------------------------------------
+// Click a card's title to fold it to one line; the fold is remembered.
+const FOLD_KEY = "dash-collapsed";
+const folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"));
+const saveFolds = () => localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
+function collapsible(el, goal, brief) {
+  const h2 = el.querySelector("h2");
+  const body = document.createElement("div"); body.className = "body";
+  while (h2.nextSibling) body.appendChild(h2.nextSibling);
+  el.appendChild(body);
+  h2.insertAdjacentHTML("beforeend", `<span class="brief">${brief}</span>`);
+  el.dataset.name = goal.name;
+  el.classList.toggle("collapsed", folded.has(goal.name));
+  h2.addEventListener("click", () => {
+    el.classList.toggle("collapsed");
+    el.classList.contains("collapsed") ? folded.add(goal.name) : folded.delete(goal.name);
+    saveFolds();
+  });
+  return el;
+}
+function setAll(collapse) {
+  for (const el of document.querySelectorAll(".goal")) {
+    el.classList.toggle("collapsed", collapse);
+    collapse ? folded.add(el.dataset.name) : folded.delete(el.dataset.name);
+  }
+  saveFolds();
+}
+document.getElementById("expand-all").onclick = () => setAll(false);
+document.getElementById("collapse-all").onclick = () => setAll(true);
+
+// ---- writing card (blog feed) --------------------------------------------
+async function renderPosts(goal) {
+  const xml = new DOMParser().parseFromString(await (await fetch(goal.feed, { cache: "no-store" })).text(), "application/xml");
+  const posts = [...xml.querySelectorAll("entry")].map(e => ({
+    title: e.querySelector("title")?.textContent || "untitled",
+    url: e.querySelector("link")?.getAttribute("href") || "#",
+    date: (() => { const d = new Date(e.querySelector("published")?.textContent); d.setHours(0, 0, 0, 0); return d; })(),
+  })).sort((a, b) => b.date - a.date);
+  const weekKey = d => iso(mondayOf(d));
+  const postWeeks = new Set(posts.map(p => weekKey(p.date)));
+  const weeksBetween = (start, end) => {
+    const out = [];
+    for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) out.push(d);
+    return out;
+  };
+  const ytdWeeks = weeksBetween(yearStart, today);
+  const ytdMet = ytdWeeks.filter(w => postWeeks.has(iso(w))).length;
+  const ytdPosts = posts.filter(p => p.date >= yearStart && p.date <= today).length;
+  const thisWeek = posts.filter(p => weekKey(p.date) === iso(weekStart)).length;
+  const lastWeekPosted = postWeeks.has(iso(lastWeek[0]));
+  const qStart = RANGES[2].start, qEnd = RANGES[2].end;
+
+  const el = document.createElement("section");
+  el.className = "goal";
+  const qPosts = posts.filter(p => p.date >= qStart && p.date <= qEnd);
+  const list = (qPosts.length ? qPosts : posts.slice(0, 1)).map(p =>
+    `<li><span>${p.date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</span>
+     <a href="${p.url}">${p.title}</a></li>`).join("");
+  el.innerHTML = `
+    <h2>${goal.title || goal.name}</h2>
+    <div class="nums" style="--cols:2">
+      <div></div><div class="head main">Weeks with a post</div><div class="head">Posts</div>
+      <div class="row">Since Jan 1</div>
+      <div class="val main"><b>${ytdMet}</b><span>of ${ytdWeeks.length} weeks</span></div>
+      <div class="val"><b>${ytdPosts}</b><span>posts</span></div>
+      <div class="row">This week</div>
+      <div class="val main"><b>${thisWeek ? "Yes" : "Not yet"}</b><div class="prev">last week ${lastWeekPosted ? "yes" : "no"}</div></div>
+      <div class="val"><b>${thisWeek}</b><span>posts</span></div>
+    </div>
+    <div class="weeks-label">${RANGES[2].label}, one square per week</div>
+    <div class="weeks"></div>
+    <div class="foot"><div class="legend"><span><i style="background:var(--met)"></i>week with a post</span></div></div>
+    <div class="posts-label">${qPosts.length ? `Posts in ${RANGES[2].label}` : "Latest post"}</div>
+    <ul class="posts">${list || "<li>No posts yet</li>"}</ul>`;
+  const strip = el.querySelector(".weeks");
+  for (const w of weeksBetween(qStart, qEnd)) {
+    const c = document.createElement("div"); c.className = "cell wk";
+    if (w > today) c.classList.add("future");
+    else if (postWeeks.has(iso(w))) c.classList.add("met");
+    const n = posts.filter(p => weekKey(p.date) === iso(w)).length;
+    if (w <= today) hover(c, `Week of ${w.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${n ? n + " post" + (n > 1 ? "s" : "") : "no post"}`);
+    strip.appendChild(c);
+  }
+  return collapsible(el, goal, `${ytdMet} of ${ytdWeeks.length} weeks with a post · this week ${thisWeek ? "posted" : "not yet"}`);
+}
+
 // ---- goal card -----------------------------------------------------------
 async function render(goal) {
+  if (goal.kind === "posts") return renderPosts(goal);
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
   const k = KINDS[goal.kind](goal, data);
 
@@ -359,7 +480,7 @@ async function render(goal) {
     b.onclick = () => show(r); btns.appendChild(b);
   }
   show(RANGES[1]);
-  return el;
+  return collapsible(el, goal, k.brief);
 }
 
 (async () => {

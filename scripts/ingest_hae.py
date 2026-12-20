@@ -10,7 +10,7 @@ Payload (the repository_dispatch client_payload):
 
 Data files:
   meditation.json  {"days": {"2027-01-03": 32.5}}   (minutes)
-  nutrition.json   {"days": {"2027-01-03": {"kcal": 2100, "protein": 140, "carbs": 210, "fat": 70}}}
+  nutrition.json   {"days": {"2027-01-03": {"kcal": 2100, "protein": 140, "carbs": 210, "fat": 70, "fiber": 30, "satfat": 18}}}
 
 Usage (the deploy workflow runs this):
   python3 scripts/ingest_hae.py payload.json
@@ -33,6 +33,8 @@ METRICS = {
     "protein": ("nutrition.json", "protein"),
     "carbohydrates": ("nutrition.json", "carbs"),
     "total_fat": ("nutrition.json", "fat"),
+    "fiber": ("nutrition.json", "fiber"),
+    "saturated_fat": ("nutrition.json", "satfat"),
 }
 
 # Convert incoming units to the stored ones: minutes, kcal, grams.
@@ -40,7 +42,7 @@ SCALE = {"s": 1 / 60, "sec": 1 / 60, "hr": 60, "h": 60, "kJ": 1 / 4.184, "mg": 1
 
 UNITS = {
     "meditation.json": "min",
-    "nutrition.json": {"kcal": "kcal", "protein": "g", "carbs": "g", "fat": "g"},
+    "nutrition.json": {"kcal": "kcal", "protein": "g", "carbs": "g", "fat": "g", "fiber": "g", "satfat": "g"},
 }
 
 
