@@ -77,6 +77,14 @@
      "hi": 290
     },
     {
+     "panel": "Vitamins and iron",
+     "name": "Vitamin B12",
+     "value": 1251,
+     "unit": "pg/mL",
+     "lo": 187,
+     "hi": 883
+    },
+    {
      "panel": "Thyroid",
      "name": "TSH",
      "value": 0.78,
