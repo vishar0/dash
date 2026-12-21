@@ -1386,16 +1386,22 @@ async function render(goal) {
   jumpMenu();
 })();
 
-// Side menu: one link per card. Clicking opens the card if it's folded and scrolls to it;
+// Side menu: one link per card. Clicking opens that card, folds the others and scrolls to it;
 // the card in view is marked. A #name in the address (vish-da.sh/#sleep) opens there.
 function jumpMenu() {
   const nav = document.getElementById("jump"), cards = [...document.querySelectorAll(".goal")];
   // A clicked card stays marked until you scroll yourself: near the bottom of the page
   // the window can't bring it to the top, and the scroll position would point elsewhere.
   let picked = null;
+  // Opening a card from the menu folds the others, so it's the one card open (remembered
+  // like any fold; "Expand all" brings the rest back).
   const open = el => {
     picked = el; mark();
-    if (el.classList.contains("collapsed")) el.querySelector("h2").click();
+    for (const c of cards) {
+      c.classList.toggle("collapsed", c !== el);
+      c !== el ? folded.add(c.dataset.name) : folded.delete(c.dataset.name);
+    }
+    saveFolds(); updateFoldAll();
     el.scrollIntoView({ behavior: "smooth" });
     history.replaceState(null, "", "#" + el.id);
   };
@@ -1415,7 +1421,7 @@ function jumpMenu() {
   };
   addEventListener("scroll", mark, { passive: true }); mark();
   for (const ev of ["wheel", "touchmove", "keydown"]) addEventListener(ev, () => { picked = null; }, { passive: true });
-  const start = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  const start = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
   if (start?.classList.contains("goal")) open(start);
 }
 </script>
