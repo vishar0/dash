@@ -1019,14 +1019,17 @@ async function renderPosts(goal) {
 // ---- body comp -------------------------------------------------------------
 // Weight, waist and (scale) body fat % arrive by text through /log; DEXA scans are entries
 // with "source": "dexa". Body fat % is drawn from DEXA only: scale readings are saved, not shown.
+// Stored metric (kg, cm, g); shown in pounds and inches. ALMI is always kg/m².
 const BODY_COLS = [
-  { key: "visceral_fat_g", label: "Visceral fat", unit: "g", dir: "lower", dexa: true },
-  { key: "waist_cm", label: "Waist", unit: "cm", dir: "lower" },
-  { key: "almi", label: "ALMI", unit: "kg/m²", dir: "higher", dexa: true, title: "Arm and leg lean mass ÷ height²" },
-  { key: "body_fat_pct", label: "Body fat", unit: "%", dir: "lower", dexa: true },
-  { key: "weight_kg", label: "Weight", unit: "kg", avg: true, title: "7-day average; the trend shows one point a week" },
+  { key: "visceral_fat_g", label: "Visceral fat", unit: "lb", to: 1 / 453.592, dp: 2, dir: "lower", dexa: true,
+    title: "Fat around the organs, from DEXA" },
+  { key: "waist_cm", label: "Waist", unit: "in", to: 1 / 2.54, dir: "lower" },
+  { key: "almi", label: "ALMI", unit: "kg/m²", dir: "higher", dexa: true, title: "Arm and leg lean mass ÷ height², from DEXA" },
+  { key: "body_fat_pct", label: "Body fat", unit: "%", dir: "lower", dexa: true, title: "From DEXA" },
+  { key: "weight_kg", label: "Weight", unit: "lb", to: 2.20462, avg: true, title: "7-day average; the trend shows one point a week" },
 ];
 const round1 = v => Math.round(v * 10) / 10;
+const roundTo = (v, dp = 1) => Math.round(v * 10 ** dp) / 10 ** dp;
 const weekOf = d => addDays(d, -((d.getDay() + 6) % 7));   // Monday of that week
 const shortDate = s => fmtDate(s).replace(/, \d{4}$/, "");
 
@@ -1054,12 +1057,12 @@ function weightChart(points, avg, start, end) {
   }
   const vals = pts.map(p => p.value).concat(line.map(p => p.value));
   let lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5);
-  const step = hi - lo > 8 ? 2 : 1;
+  const step = hi - lo > 20 ? 5 : hi - lo > 8 ? 2 : 1;
   const x = d => L + ((toDate(d) - start) / (end - start || 1)) * (W - L - 8);
   const y = v => T + (H - T - B) - ((v - lo) / (hi - lo)) * (H - T - B);
   for (let v = lo; v <= hi; v += step) {
     add("line", { x1: L, x2: W, y1: y(v), y2: y(v), stroke: "var(--line)", "stroke-width": 1 });
-    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, `${v} kg`);
+    add("text", { x: L - 6, y: y(v) + 4, "text-anchor": "end" }, `${v} lb`);
   }
   add("text", { x: L, y: H - 4 }, shortDate(iso(start)));
   add("text", { x: W - 8, y: H - 4, "text-anchor": "end" }, shortDate(iso(end)));
@@ -1069,7 +1072,7 @@ function weightChart(points, avg, start, end) {
     add("circle", { cx: x(p.date), cy: y(p.value), r: 3, fill: "var(--some)" });
     const a = avg.find(q => q.date === p.date);
     hover(add("circle", { cx: x(p.date), cy: y(p.value), r: 9, fill: "transparent" }),
-      `${fmtDate(p.date)}: ${p.value} kg · 7-day average ${a.value} kg`);
+      `${fmtDate(p.date)}: ${p.value} lb · 7-day average ${a.value} lb`);
   }
   return svg;
 }
@@ -1080,7 +1083,7 @@ async function renderBodyComp(goal) {
   const dexa = entries.filter(e => e.source === "dexa");
   const manual = entries.filter(e => e.source !== "dexa");
   const series = c => (c.dexa ? dexa : manual).filter(e => typeof e[c.key] === "number")
-    .map(e => ({ date: e.date, value: e[c.key] }));
+    .map(e => ({ date: e.date, value: roundTo(e[c.key] * (c.to || 1), c.dp) }));
   const weights = series(BODY_COLS.find(c => c.key === "weight_kg"));
   const weightAvg = weekAverages(weights);
 
@@ -1091,7 +1094,7 @@ async function renderBodyComp(goal) {
     const last = s.at(-1);
     // Change: since the previous reading, or for weight since the average four weeks earlier.
     const base = c.avg ? [...s].reverse().find(p => toDate(p.date) <= addDays(toDate(last.date), -28)) : s.at(-2);
-    const diff = base ? round1(last.value - base.value) : null;
+    const diff = base ? roundTo(last.value - base.value, c.dp) : null;
     const change = diff == null ? "" : `${diff > 0 ? "+" : diff < 0 ? "−" : "±"}${Math.abs(diff)} ${c.unit} ${c.avg ? "in 4 wks" : "since " + shortDate(base.date)}`;
     return `<div class="val main"><b>${last.value}</b><span>${c.unit}</span>` +
       `<div class="prev">${arrow}${shortDate(last.date)}</div>` +
@@ -1132,7 +1135,7 @@ async function renderBodyComp(goal) {
   views.push(show); show(currentRange);
 
   const latest = k => { const s = k === "weight_kg" ? weightAvg : series(BODY_COLS.find(c => c.key === k)); return s.at(-1)?.value; };
-  const brief = entries.length ? [["weight_kg", "weight", "kg"], ["waist_cm", "waist", "cm"], ["visceral_fat_g", "visceral fat", "g"]]
+  const brief = entries.length ? [["weight_kg", "weight", "lb"], ["waist_cm", "waist", "in"], ["visceral_fat_g", "visceral fat", "lb"]]
     .filter(([k]) => latest(k) != null).map(([k, l, u]) => `${l} ${latest(k)} ${u}`).join(" · ") + (dexa.length ? "" : " · no DEXA yet")
     : "nothing logged yet";
   return collapsible(el, goal, brief);

@@ -20,7 +20,8 @@ the Worker checks the same rules before dispatching, and this script checks them
 
   body       key: date + measurement (weight_kg, waist_cm, body_fat_pct).
              set     {"kind": "body", "action": "set", "entry": {"date": "2027-01-10",
-                      "weight_kg": 58.1}}: writes the given measurements, keeps the others.
+                      "weight_lb": 128.4}}: writes the given measurements, keeps the others.
+                     weight_lb and waist_in are accepted and stored as weight_kg and waist_cm.
              delete  {"entry": {"date": ..., "fields": ["waist_cm"]}}: clears those measurements
                      (all three if "fields" is left out). DEXA entries are never touched here.
 
@@ -45,6 +46,8 @@ TIME = re.compile(r"\d{2}:\d{2}")
 WORKOUT_KINDS = ("strength", "cardio", "mobility", "other")
 BOOK_FIELDS = ("title", "author", "read", "pages", "words", "words_exact", "url", "rating")
 BODY_FIELDS = ("weight_kg", "waist_cm", "body_fat_pct")
+# Pounds and inches are accepted and stored metric.
+IMPERIAL = {"weight_lb": ("weight_kg", 0.45359237, 2), "waist_in": ("waist_cm", 2.54, 1)}
 ACTIONS = {"training": ("add", "set", "delete"), "reading": ("set", "delete"), "body": ("set", "delete")}
 DEFAULT_ACTION = {"training": "add", "reading": "set", "body": "set"}
 
@@ -139,6 +142,12 @@ def reading(action: str, b: dict) -> str:
 
 def body(action: str, e: dict) -> str:
     day = date_of(e.get("date"))
+    e = dict(e)
+    for k, (metric, factor, dp) in IMPERIAL.items():
+        if k in e:
+            e[metric] = round(number(e.pop(k), k, 700 if k == "weight_lb" else 80) * factor, dp)
+    if isinstance(e.get("fields"), list):
+        e["fields"] = [IMPERIAL[f][0] if f in IMPERIAL else f for f in e["fields"]]
     data = load("body-comp.json", {"body": []})
     entries = data.setdefault("body", [])
     # Manual measurements only; DEXA entries carry "source": "dexa" and are left alone.

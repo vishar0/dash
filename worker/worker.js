@@ -81,7 +81,7 @@ async function checkin(body, env, zone) {
 const ACTIONS = { training: ["add", "set", "delete"], reading: ["set", "delete"], body: ["set", "delete"] };
 const DEFAULT_ACTION = { training: "add", reading: "set", body: "set" };
 const WORKOUT_KINDS = ["strength", "cardio", "mobility", "other"];
-const BODY_LIMITS = { weight_kg: 300, waist_cm: 200, body_fat_pct: 70 };
+const BODY_LIMITS = { weight_kg: 300, waist_cm: 200, body_fat_pct: 70, weight_lb: 700, waist_in: 80 };
 
 function checkLog(p) {
   const kind = p.kind;

@@ -24,7 +24,7 @@ Payloads:
 
 - **Workout** (no Watch, or an app without Health sync such as Bodyweight Warrior): `{"kind": "training", "action": "add", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility", "min": 20}}`. `kind` is strength, cardio, mobility or other; add `"start": "HH:MM"` only if he gives a time. "Another 20 min of mobility" is `add`; "today's mobility was 30 min total" is `set`; "remove today's mobility" is `delete` with `{"date", "kind"}`. Don't log a session the Watch already recorded.
 - **Book**: `{"kind": "reading", "book": {...}}`, fields as in "Logging a finished book" below. Delete: `{"kind": "reading", "action": "delete", "book": {"title": ...}}`.
-- **Body**: `{"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0, "body_fat_pct": 21.5}}`, any of the three. Delete: `{"kind": "body", "action": "delete", "entry": {"date": ..., "fields": ["waist_cm"]}}`.
+- **Body**: Vish gives pounds and inches: `{"kind": "body", "entry": {"date": "2027-01-10", "weight_lb": 128.4, "waist_in": 33.1, "body_fat_pct": 21.5}}`, any of the three. They're stored as kg and cm; the card shows pounds and inches. (`weight_kg` and `waist_cm` work too.) Delete: `{"kind": "body", "action": "delete", "entry": {"date": ..., "fields": ["waist_in"]}}`.
 
 Only texted entries can be changed this way. Data from Apple Health (meditation, nutrition, sleep, Watch workouts) is fixed at the source: edit it in the Health app and the next sync replaces the day. After logging, wait a minute, read the published file (for example `https://vish-da.sh/data/training.json`) and tell Vish what the day now shows, such as "mobility today: 40 min (20 + 20)".
 
