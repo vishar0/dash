@@ -906,9 +906,36 @@ const BLOOD_HEADLINE = [
   { name: "Vitamin D (25-OH)", zone: [30, 100], label: "Vitamin D", bands: [[20, "deficient"], [30, "insufficient"], [Infinity, "sufficient"]], good: ["sufficient"],
     dir: "higher", target: "target 30–100" },
 ];
+// Reference ranges shown on the card: US adult male, not the ranges printed on the reports
+// (those came from Indian labs and differ). One lab per test where possible: Labcorp's
+// sample reports for chemistry, thyroid, lipids and B12; Mayo Clinic Laboratories for the
+// blood count and ferritin (male, 18+); Quest for HbA1c and vitamin D. [lo, hi], null for an
+// open end; [null, null] where no US lab publishes one. Urea is stored as urea, so its range
+// is Labcorp's BUN 6-20 mg/dL x 2.14. A test missing here shows no range: add it.
+const US_RANGES = {
+  "Total cholesterol": [100, 199], "LDL": [0, 99], "HDL": [40, null], "Triglycerides": [0, 149],
+  "VLDL": [5, 40], "Cholesterol/HDL ratio": [null, null],
+  "HbA1c": [null, 5.7], "Fasting glucose": [70, 99], "Glucose (non-fasting)": [null, null],
+  "Vitamin D (25-OH)": [30, 100], "Ferritin": [31, 409], "Vitamin B12": [232, 1245],
+  "TSH": [0.45, 4.5], "Free T3": [2.0, 4.4], "Free T4": [0.82, 1.77],
+  "Creatinine": [0.76, 1.27], "Urea": [12.8, 42.8], "eGFR": [60, null], "BUN/creatinine ratio": [9, 23],
+  "Sodium": [134, 144], "Potassium": [3.5, 5.2], "Chloride": [96, 106], "Bicarbonate (CO2)": [20, 29],
+  "Calcium": [8.7, 10.2],
+  "AST (SGOT)": [0, 40], "ALT (SGPT)": [0, 44], "Alkaline phosphatase": [44, 121],
+  "Bilirubin, total": [0.0, 1.2], "Bilirubin, direct": [0.0, 0.4], "Bilirubin, indirect": [0.1, 0.8],
+  "Total protein": [6.0, 8.5], "Albumin": [4.0, 5.0], "Globulin": [1.5, 4.5], "Albumin/globulin ratio": [1.2, 2.2],
+  "Hemoglobin": [13.2, 16.6], "WBC": [3400, 9600], "RBC": [4.35, 5.65], "Hematocrit": [38.3, 48.6],
+  "MCV": [78.2, 97.9], "MCH": [26.6, 33.0], "MCHC": [31.5, 35.7], "RDW-CV": [11.8, 14.5],
+  "RDW-SD": [null, null], "Platelets": [135, 317], "MPV": [null, null], "PDW": [null, null],
+  "Neutrophils": [null, null], "Lymphocytes": [null, null], "Monocytes": [null, null],
+  "Eosinophils": [null, null], "Basophils": [null, null], "Immature granulocytes": [null, null],
+  "Neutrophils, absolute": [1.56, 6.45], "Lymphocytes, absolute": [0.95, 3.07],
+  "Monocytes, absolute": [0.26, 0.81], "Eosinophils, absolute": [0.03, 0.48], "Basophils, absolute": [0.01, 0.08],
+};
+const usRange = r => { const [lo, hi] = US_RANGES[r.name] || [null, null]; return { ...r, lo, hi }; };
 const band = (h, v) => h.bands.find(([lim]) => v < lim)[1];
 const outOfRange = r => (r.lo != null && r.value < r.lo) || (r.hi != null && r.value > r.hi);
-const rangeText = r => r.lo != null && r.hi != null ? `${r.lo}–${r.hi}` : r.lo != null ? `≥ ${r.lo}` : `< ${r.hi}`;
+const rangeText = r => r.lo != null && r.hi != null ? `${r.lo}–${r.hi}` : r.lo != null ? `≥ ${r.lo}` : r.hi != null ? `< ${r.hi}` : "no US range";
 const fmtDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
 const toDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 
@@ -957,7 +984,8 @@ function trendChart(points, zone, unit, { w = 96, h = 44, dates = false, dir = n
 
 async function renderBloodwork(goal) {
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
-  const tests = [...(data.blood || [])].sort((a, b) => b.date.localeCompare(a.date));
+  const tests = [...(data.blood || [])].sort((a, b) => b.date.localeCompare(a.date))
+    .map(t => ({ ...t, results: t.results.map(usRange) }));
   const latest = tests[0], prev = tests[1];
   const find = (t, name) => t?.results.find(r => r.name === name);
   const cell = (t, h, isLatest) => {
@@ -1028,6 +1056,7 @@ async function renderBloodwork(goal) {
       row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
     });
     btn.onclick = () => { table.hidden = !table.hidden; btn.textContent = table.hidden ? "Show all results" : "Hide results"; };
+    table.insertAdjacentHTML("afterbegin", `<div class="rng" style="display:block;margin:4px 0 8px">Ranges: US adult male (Labcorp, Mayo Clinic Laboratories, Quest), not the ranges printed on the reports.</div>`);
     all.append(btn, table);
     all.insertAdjacentHTML("afterbegin", f.length ? `<div class="flags">Outside range on ${fmtDate(latest.date)}: ${f.map(x => `<span class="wd">${x}</span>`).join(" · ")}</div>` : "");
   }
