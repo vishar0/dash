@@ -1,5 +1,5 @@
 {
- "updatedAt": "2026-12-21T05:12:40+00:00",
+ "updatedAt": "2026-12-21T10:45:25+00:00",
  "units": {
   "kcal": "kcal",
   "protein": "g",
@@ -18,12 +18,12 @@
    "satfat": 0.0
   },
   "2026-12-21": {
-   "carbs": 52.2,
-   "kcal": 529.4,
-   "fiber": 4.1,
-   "protein": 33.7,
+   "carbs": 64.0,
+   "kcal": 565.9,
+   "fiber": 8.2,
+   "protein": 34.0,
    "satfat": 5.6,
-   "fat": 21.7
+   "fat": 22.3
   }
  }
 }
