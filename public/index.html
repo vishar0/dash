@@ -517,6 +517,7 @@ const KINDS = {
       return { weeks, s, c };
     };
     const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek), wh = weeksHit();
+    const ytdWk = ytd.days / 7;   // weeks elapsed, this one in part
     // "mobility 20 min", "mobility 40 min (20 + 20)", "mobility 25 min (Flexibility)": session
     // names only when they say more than the kind does.
     const daySum = (ws, kind) => {
@@ -627,9 +628,9 @@ const KINDS = {
         <div></div><div class="head main">Mobility · ${T.mobility} min/day</div>
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
-        <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">${num(ytd.mmin / 60)} h</div></div>
-        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">${ytd.strength} sessions</div></div>
-        <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">${num(ytd.cardio)} min · ${ytd.csess} sessions</div></div>
+        <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">avg ${num(ytd.mmin / ytd.days)} min/day</div></div>
+        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${(ytd.strength / ytdWk).toFixed(1)} sessions/week</div></div>
+        <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${num(ytd.cardio / ytdWk)} min/week</div></div>
         <div class="row">This week</div>
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
