@@ -1,6 +1,6 @@
 # vish-dash
 
-A personal 2027 goals dashboard: one static page, `public/index.html`, deployed to GitHub Pages (vishar0.github.io/dash) by `.github/workflows/deploy.yml` on every push to main. Data lives in `public/data/*.json`. Everything here is public.
+A personal 2027 goals dashboard: one static page, `public/index.html`, deployed to GitHub Pages at vish-da.sh (vishar0.github.io/dash redirects there) by `.github/workflows/deploy.yml` on every push to main. Data lives in `public/data/*.json`. Everything here is public.
 
 ## Who changes what
 
@@ -26,7 +26,7 @@ Payloads:
 - **Book**: `{"kind": "reading", "book": {...}}`, fields as in "Logging a finished book" below. Delete: `{"kind": "reading", "action": "delete", "book": {"title": ...}}`.
 - **Body**: `{"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0, "body_fat_pct": 21.5}}`, any of the three. Delete: `{"kind": "body", "action": "delete", "entry": {"date": ..., "fields": ["waist_cm"]}}`.
 
-Only texted entries can be changed this way. Data from Apple Health (meditation, nutrition, sleep, Watch workouts) is fixed at the source: edit it in the Health app and the next sync replaces the day. After logging, wait a minute, read the published file (for example `https://vishar0.github.io/dash/data/training.json`) and tell Vish what the day now shows, such as "mobility today: 40 min (20 + 20)".
+Only texted entries can be changed this way. Data from Apple Health (meditation, nutrition, sleep, Watch workouts) is fixed at the source: edit it in the Health app and the next sync replaces the day. After logging, wait a minute, read the published file (for example `https://vish-da.sh/data/training.json`) and tell Vish what the day now shows, such as "mobility today: 40 min (20 + 20)".
 
 Bloodwork and scans (DEXA) are rare and need care, so `/log` doesn't take them: they go through a Claude Code session, as below.
 

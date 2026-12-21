@@ -2,7 +2,7 @@
 
 My 2027 wellbeing goals, one card each: meditation, wind-down, sleep, nutrition, training, reading, writing, bloodwork.
 
-Live at [vishar0.github.io/dash](https://vishar0.github.io/dash).
+Live at [vish-da.sh](https://vish-da.sh).
 
 ## How data gets here
 
