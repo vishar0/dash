@@ -505,15 +505,7 @@ const KINDS = {
         strength: x.strength >= T.strength ? "met" : x.strength ? "some" : "",
         cardio: x.cardio >= T.cardio ? "met" : x.cardio ? "some" : "" };
     };
-    // Weeks (Mon-Sun) since Jan 1 that hit the weekly targets; this week only once it's over.
-    const weeksHit = () => {
-      let weeks = 0, s = 0, c = 0;
-      for (let w = mondayOf(yearStart); addDays(w, 6) < weekStart; w = addDays(w, 7)) {
-        const k = week(w); weeks++; if (k.strength === "met") s++; if (k.cardio === "met") c++;
-      }
-      return { weeks, s, c };
-    };
-    const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek), wh = weeksHit();
+    const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek);
     const ytdWk = ytd.days / 7;   // weeks elapsed, this one in part
     // "mobility 20 min", "mobility 40 min (20 + 20)", "mobility 25 min (Flexibility)": session
     // names only when they say more than the kind does.
@@ -626,8 +618,8 @@ const KINDS = {
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
         <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">avg ${num(ytd.mmin / ytd.days)} min/day</div></div>
-        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${(ytd.strength / ytdWk).toFixed(1)} sessions/week · ${num(ytd.smin / ytdWk)} min/week</div></div>
-        <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${num(ytd.cardio / ytdWk)} min/week</div></div>
+        <div class="val main"><b>${(ytd.strength / ytdWk).toFixed(1)}</b><span>sessions/week avg</span><div class="prev">goal ${T.strength} · ${num(ytd.smin / ytdWk)} min/week</div></div>
+        <div class="val main"><b>${num(ytd.cardio / ytdWk)}</b><span>min/week avg</span><div class="prev">goal ${T.cardio}</div></div>
         <div class="row">This week</div>
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">avg ${num(wk.mmin / wk.days)} min/day · last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">${num(wk.smin)} min · last week ${lw.strength}</div></div>
