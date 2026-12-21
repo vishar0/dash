@@ -467,34 +467,140 @@ const KINDS = {
       brief: ytd.n ? `${hm(ytd.asleep)} asleep avg · ${clock(ytd.fell)}–${clock(ytd.woke)} · this week ${v(wk, x => hm(x.asleep))}` : "no sleep data yet",
     };
   },
-  // Training from Watch workouts (via Health): {"2027-01-03": [{"type": "Indoor Cycling",
-  // "kind": "cardio", "min": 45, "start": "18:00"}]}. Weekly targets for strength
-  // sessions and cardio minutes; mobility counts days with goal.mobility+ minutes.
+  // Training from Watch workouts (via Health) and texted sessions: {"2027-01-03": [{"type":
+  // "Indoor Cycling", "kind": "cardio", "min": 45, "start": "18:00"}]}. Each goal is read
+  // the way it is meant: mobility is consistency (a day with goal.mobility+ minutes),
+  // strength is sessions per week (minutes don't count), cardio is minutes per week.
   training(goal, data) {
     const T = { strength: goal.strength, cardio: goal.cardio, mobility: goal.mobility };
     const list = d => data.days?.[iso(d)] || [];
-    const sum = (d, kind) => list(d).filter(w => w.kind === kind).reduce((a, w) => a + w.min, 0);
-    const count = (d, kind) => list(d).filter(w => w.kind === kind).length;
+    const of = (d, kind) => list(d).filter(w => w.kind === kind);
+    const sum = (d, kind) => of(d, kind).reduce((a, w) => a + w.min, 0);
     const tally = (start, end) => {
-      let days = 0, strength = 0, smin = 0, cardio = 0, csess = 0, mob = 0, mmin = 0;
+      let days = 0, strength = 0, smin = 0, cardio = 0, csess = 0, mob = 0, mobAny = 0, mmin = 0, all = 0;
       eachDay(start, end, d => {
-        days++; strength += count(d, "strength"); smin += sum(d, "strength");
-        cardio += sum(d, "cardio"); csess += count(d, "cardio");
-        mmin += sum(d, "mobility"); if (sum(d, "mobility") >= T.mobility) mob++;
+        days++; strength += of(d, "strength").length; smin += sum(d, "strength");
+        cardio += sum(d, "cardio"); csess += of(d, "cardio").length;
+        const m = sum(d, "mobility"); mmin += m; if (m >= T.mobility) mob++; if (m > 0) mobAny++;
+        all += list(d).reduce((a, w) => a + w.min, 0);
       });
-      return { days, strength, smin, cardio, csess, mob, mmin };
+      return { days, strength, smin, cardio, csess, mob, mobAny, mmin, all };
+    };
+    // A week's state per goal: "met", "some" or "" (nothing). Mobility is met when every
+    // day of the week so far (from Jan 1) had goal.mobility+ minutes.
+    const week = w => {
+      const x = tally(w < yearStart ? yearStart : w, addDays(w, 6));
+      return { x,
+        mobility: x.days && x.mob === x.days ? "met" : x.mobAny ? "some" : "",
+        strength: x.strength >= T.strength ? "met" : x.strength ? "some" : "",
+        cardio: x.cardio >= T.cardio ? "met" : x.cardio ? "some" : "" };
     };
     // Weeks (Mon-Sun) since Jan 1 that hit the weekly targets; this week only once it's over.
     const weeksHit = () => {
       let weeks = 0, s = 0, c = 0;
       for (let w = mondayOf(yearStart); addDays(w, 6) < weekStart; w = addDays(w, 7)) {
-        const x = tally(w < yearStart ? yearStart : w, addDays(w, 6)); weeks++;
-        if (x.strength >= T.strength) s++; if (x.cardio >= T.cardio) c++;
+        const k = week(w); weeks++; if (k.strength === "met") s++; if (k.cardio === "met") c++;
       }
       return { weeks, s, c };
     };
     const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek), wh = weeksHit();
-    const COLORS = { strength: "var(--strength)", cardio: "var(--cardio)", mobility: "var(--mobility)", other: "var(--some)" };
+    const sessions = ws => ws.length ? ws.map(w => `${w.type} ${w.min} min`).join(" · ") : "none";
+    const FILL = { met: "var(--met)", some: "var(--some)" };
+    const NS = "http://www.w3.org/2000/svg";
+    const svgEl = (tag, attrs, parent) => {
+      const e = document.createElementNS(NS, tag);
+      for (const [a, v] of Object.entries(attrs)) e.setAttribute(a, v);
+      parent?.appendChild(e); return e;
+    };
+    const text = (parent, x, y, s, attrs = {}) => {
+      const t = svgEl("text", { x, y, "font-size": 12, fill: "var(--muted)", ...attrs }, parent); t.textContent = s; return t;
+    };
+    const shortDay = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+    // This week / month / quarter: one row per week. Mobility a dot per day, strength a
+    // box per session up to the target, cardio a bar filling toward the weekly minutes.
+    const tracker = r => {
+      const weeks = [];
+      for (let w = mondayOf(r.start); w <= r.end; w = addDays(w, 7)) weeks.push(w);
+      const W = 720, RH = 26, TOP = 34, H = TOP + weeks.length * RH;
+      const MX = 92, DX = 22, SX = 280, BW = 18, BG = 5, CX = 450, CW = 170;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+        "aria-label": "one row per week: mobility days, strength sessions, cardio minutes" });
+      text(svg, MX - 6, 12, `mobility · ${T.mobility} min/day`, { fill: "var(--text)" });
+      text(svg, SX, 12, `strength · ${T.strength}×/week`, { fill: "var(--text)" });
+      text(svg, CX, 12, `cardio · ${T.cardio} min/week`, { fill: "var(--text)" });
+      "MTWTFSS".split("").forEach((c, i) => text(svg, MX + i * DX, 28, c, { "text-anchor": "middle", "font-size": 10, fill: "var(--faint)" }));
+      weeks.forEach((w, i) => {
+        const y = TOP + i * RH + RH / 2, k = week(w), cur = w <= today && today <= addDays(w, 6);
+        text(svg, 0, y + 4, cur ? "this week" : shortDay(w), { fill: cur ? "var(--text)" : w > today ? "var(--faint)" : "var(--muted)" });
+        if (w > today) return;
+        // mobility dots
+        for (let j = 0; j < 7; j++) {
+          const d = addDays(w, j), m = sum(d, "mobility"), cx = MX + j * DX;
+          const out = d > today || d < yearStart;
+          const st = out ? "" : m >= T.mobility ? "met" : m > 0 ? "some" : "";
+          const c = svgEl("circle", { cx, cy: y, r: 6.5,
+            fill: st ? FILL[st] : "none", stroke: st ? "none" : "var(--line)", "stroke-width": 1.5,
+            "stroke-dasharray": out ? "2 2" : "none" }, svg);
+          if (!out) hover(svgEl("rect", { x: cx - DX / 2, y: y - RH / 2, width: DX, height: RH, fill: "transparent" }, svg),
+            `${fmtDay(d)} · mobility ${sessions(of(d, "mobility"))}`);
+        }
+        // strength boxes: one per session, the target's worth drawn empty, extras as +N
+        const n = k.x.strength, g = svgEl("g", {}, svg);
+        for (let j = 0; j < T.strength; j++)
+          svgEl("rect", { x: SX + j * (BW + BG), y: y - 7, width: BW, height: 14, rx: 3,
+            fill: j < n ? FILL[k.strength] : "none", stroke: j < n ? "none" : "var(--line)", "stroke-width": 1.5 }, g);
+        if (n > T.strength) text(g, SX + T.strength * (BW + BG) + 2, y + 4, `+${n - T.strength}`);
+        const sw = [];
+        eachDay(w, addDays(w, 6), d => of(d, "strength").forEach(s => sw.push(`${shortDay(d)} ${s.type} ${s.min} min`)));
+        svgEl("rect", { x: SX - 4, y: y - RH / 2, width: T.strength * (BW + BG) + 30, height: RH, fill: "transparent" }, g);
+        hover(g, `Week of ${shortDay(w)} · strength ${n} of ${T.strength}` + (sw.length ? ` · ${sw.join(" · ")}` : ""));
+        // cardio bar toward the weekly minutes (overflow stops at the end of the track)
+        const cm = k.x.cardio, cg = svgEl("g", {}, svg);
+        svgEl("rect", { x: CX, y: y - 5, width: CW, height: 10, rx: 4, fill: "var(--line)" }, cg);
+        if (cm > 0) svgEl("rect", { x: CX, y: y - 5, width: Math.max(8, Math.min(1, cm / T.cardio) * CW), height: 10, rx: 4, fill: FILL[k.cardio] }, cg);
+        text(cg, CX + CW + 10, y + 4, `${num(cm)} / ${T.cardio}${cm >= T.cardio ? " ✓" : ""}`,
+          { fill: cm ? "var(--text)" : "var(--muted)" });
+        const cw = [];
+        eachDay(w, addDays(w, 6), d => of(d, "cardio").forEach(s => cw.push(`${shortDay(d)} ${s.type} ${s.min} min`)));
+        svgEl("rect", { x: CX - 4, y: y - RH / 2, width: CW + 90, height: RH, fill: "transparent" }, cg);
+        hover(cg, `Week of ${shortDay(w)} · cardio ${num(cm)} of ${T.cardio} min` + (cw.length ? ` · ${cw.join(" · ")}` : ""));
+      });
+      const wrap = document.createElement("div"); wrap.className = "chart"; wrap.appendChild(svg);
+      return wrap;
+    };
+
+    // The year: three strips, one square per week, met / some / none for each goal.
+    const strips = r => {
+      const weeks = [];
+      for (let w = mondayOf(r.start); w <= r.end; w = addDays(w, 7)) weeks.push(w);
+      const W = 720, L = 70, S = (W - L) / weeks.length, C = Math.min(11, S - 2), RH = 20, TOP = 16;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${TOP + 3 * RH}`, role: "img",
+        "aria-label": "one square per week this year for mobility, strength and cardio" });
+      let lastMonth = -1;
+      weeks.forEach((w, i) => {
+        const d = w < r.start ? r.start : w;
+        if (d.getMonth() !== lastMonth) { lastMonth = d.getMonth(); text(svg, L + i * S, 10, monthName(d), { "font-size": 10, fill: "var(--faint)" }); }
+      });
+      ["mobility", "strength", "cardio"].forEach((kind, row) => {
+        const y = TOP + row * RH;
+        text(svg, 0, y + C - 1, kind);
+        weeks.forEach((w, i) => {
+          const x = L + i * S;
+          if (w > today) { svgEl("rect", { x, y, width: C, height: C, rx: 2, fill: "none", stroke: "var(--line)", "stroke-dasharray": "2 2" }, svg); return; }
+          const k = week(w), st = k[kind];
+          const c = svgEl("rect", { x, y, width: C, height: C, rx: 2, fill: st ? FILL[st] : "none",
+            stroke: st ? "none" : "var(--line)", "stroke-width": 1.2 }, svg);
+          const what = kind === "mobility" ? `${k.x.mob} of ${k.x.days} days at ${T.mobility}+ min`
+            : kind === "strength" ? `${k.x.strength} of ${T.strength} sessions` : `${num(k.x.cardio)} of ${T.cardio} min`;
+          hover(svgEl("rect", { x: x - 1, y: y - 2, width: S, height: RH, fill: "transparent" }, svg),
+            `Week of ${shortDay(w)} · ${kind} ${what}`);
+        });
+      });
+      const wrap = document.createElement("div"); wrap.className = "chart"; wrap.appendChild(svg);
+      return wrap;
+    };
+
     return {
       cols: 3,
       nums: `
@@ -502,27 +608,20 @@ const KINDS = {
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
         <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">${num(ytd.mmin / 60)} h</div></div>
-        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">${ytd.strength} sessions · ${num(ytd.smin / 60)} h</div></div>
+        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">${ytd.strength} sessions</div></div>
         <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">${num(ytd.cardio)} min · ${ytd.csess} sessions</div></div>
         <div class="row">This week</div>
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
         <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
       line: (start, end) => { const x = tally(start, end);
-        return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio`; },
-      scale: { step: 30, min: 60, fmt: x => x ? `${x} min` : "0" },
-      bar: d => {
-        const ws = list(d), total = ws.reduce((a, w) => a + w.min, 0);
-        const order = ["mobility", "strength", "cardio", "other"];   // mobility at the base
-        return { total, segs: order.map(k => ({ v: sum(d, k), color: COLORS[k] })).filter(s => s.v > 0),
-          tip: `${fmtDay(d)} · ` + (ws.length ? ws.map(w => `${w.type} ${w.min} min`).join(" · ") : "no workouts") };
-      },
-      cell: d => count(d, "strength") || sum(d, "cardio") ? "met" : list(d).length ? "some" : "",
-      legend: `<span><i style="background:var(--mobility)"></i>mobility</span>
-               <span><i style="background:var(--strength)"></i>strength</span>
-               <span><i style="background:var(--cardio)"></i>cardio</span>`,
-      gridLegend: `<span><i style="background:var(--some)"></i>mobility or other only</span>
-                   <span><i style="background:var(--met)"></i>strength or cardio</span>`,
+        return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio` +
+          ` · ${(x.all / 60).toFixed(1)} h trained in all`; },
+      view: r => r.kind === "grid" ? strips(r) : tracker(r),
+      legend: `<span><i style="background:var(--met)"></i>goal met</span>
+               <span><i style="background:var(--some)"></i>some, under goal</span>`,
+      gridLegend: `<span><i style="background:var(--met)"></i>week's goal met</span>
+                   <span><i style="background:var(--some)"></i>some</span>`,
       foot: "",
       brief: `this week mobility ${wk.mob} of ${wk.days} days · strength ${wk.strength} of ${T.strength} · cardio ${num(wk.cardio)} of ${T.cardio} min`,
     };
