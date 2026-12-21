@@ -33,3 +33,7 @@ Vish sends lab report photos or PDFs, or messages like "waist 84 cm this morning
 - **Leave out** infection screens (HIV, hepatitis, syphilis/RPR, chlamydia, gonorrhea and any other STI test) and all urinalysis results, even numeric ones. Don't publish them in any form; mention in the reply that they were left out.
 - **Body composition** goes in `body`: `{"date": "2027-01-10", "waist_cm": 84.0}`, `{"date": ..., "weight_kg": 58.1}`, or a DEXA scan with `body_fat_pct`, `lean_kg`, `fat_kg`, `visceral_fat_g` and regional numbers if the report has them. No card shows these yet (a separate "body" card is planned).
 - Reply with what was added and anything outside range.
+
+## Logging a manual workout
+
+Sessions Apple Health never sees (no Watch, or an app without Health sync — e.g. Bodyweight Warrior mobility): Vish texts something like "20 min mobility today". These go in `public/data/training.json` for that date as `{"type": "Mobility", "kind": "mobility", "min": 20, "source": "manual"}` (`kind` is strength, cardio, mobility or other; add `"start": "HH:MM"` only if he gives a time). The `"source": "manual"` tag matters: a Health sync replaces a day's Health workouts whole, and `scripts/ingest_hae.py` preserves manual entries — never drop the tag, and don't re-add a session the Watch already recorded. Via the Worker this is `POST /log` with `{"kind": "training", "entry": {"date": ..., "type": ..., "kind": ..., "min": ...}}`; `scripts/ingest_log.py` adds the tag and dedupes identical re-sends.

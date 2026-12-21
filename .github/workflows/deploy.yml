@@ -5,7 +5,7 @@ on:
     branches: [main]
   workflow_dispatch:
   repository_dispatch:
-    types: [health-sync, checkin]
+    types: [health-sync, checkin, log]
 
 permissions:
   contents: write
@@ -37,6 +37,8 @@ jobs:
           printf '%s' "$PAYLOAD" > /tmp/payload.json
           if [ "$EVENT" = checkin ]; then
             python3 scripts/ingest_checkin.py /tmp/payload.json
+          elif [ "$EVENT" = log ]; then
+            python3 scripts/ingest_log.py /tmp/payload.json
           else
             python3 scripts/ingest_hae.py /tmp/payload.json
           fi

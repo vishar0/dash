@@ -1,9 +1,14 @@
-// Two endpoints, both checked against SHARED_SECRET (the x-dash-secret header):
+// Three endpoints, all checked against SHARED_SECRET (the x-dash-secret header):
 //
 //   POST /          Health Auto Export's REST API posts. Keeps the metrics and the
 //                   workouts the dashboard uses and dispatches them (event: health-sync).
-//   POST /checkin   The morning check-in Shortcut: {"screens": true, "journal": false}
-//                   about last night. Dispatches event: checkin.
+//   POST /checkin   Wind-down, about last night: {"screens": true, "journal": false}.
+//                   Posted by the iPhone Shortcut, or by Muse when Vish texts the
+//                   answers instead. Dispatches event: checkin.
+//   POST /log       Manual entries with no automation: Vish texts Muse (a finished
+//                   book, a lab report, a workout Apple Health never saw), Muse
+//                   formats per CLAUDE.md and posts {"kind": ..., ...} here.
+//                   Dispatches event: log; scripts/ingest_log.py validates.
 //
 // GITHUB_TOKEN: fine-grained, vishar0/dash only, Contents: read and write.
 
@@ -26,6 +31,7 @@ export default {
     }
     const body = await request.json().catch(() => ({}));
     if (path === "/checkin") return checkin(body, env, request.cf?.timezone || ZONE);
+    if (path === "/log") return manualLog(body, env);
 
     const received = body?.data?.metrics ?? [];
     const metrics = received
@@ -62,6 +68,28 @@ async function checkin(body, env, zone) {
   console.log("checkin:", night, zone, { screens, journal });
   const res = await dispatch(env, "checkin", { night, screens, journal });
   return res.ok ? new Response(`saved for the night of ${night}\n`) : res;
+}
+
+// Shape-check only, same split as /checkin: ingest_log.py does the real
+// validation (allowlist fields, never-publish rules) before anything is stored.
+//   {"kind": "reading",  "book":  {...}}
+//   {"kind": "body",     "entry": {"date": "2027-01-10", "waist_cm": 84}}
+//   {"kind": "blood",    "entry": {"date": "2027-03-28", "fasting": true, "results": [...]}}
+//   {"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility",
+//                                  "kind": "mobility", "min": 20}}
+async function manualLog(body, env) {
+  if (!["reading", "body", "blood", "training"].includes(body.kind)) {
+    return new Response("expected kind: reading, body, blood, or training\n", { status: 400 });
+  }
+  const payload = body.kind === "reading"
+    ? { kind: body.kind, book: body.book }
+    : { kind: body.kind, entry: body.entry };
+  if (!payload.book && !payload.entry) {
+    return new Response("missing book/entry\n", { status: 400 });
+  }
+  console.log("log:", body.kind);
+  const res = await dispatch(env, "log", payload);
+  return res.ok ? new Response(`logged ${body.kind}\n`) : res;
 }
 
 async function dispatch(env, event_type, client_payload) {

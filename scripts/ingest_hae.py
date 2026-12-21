@@ -16,7 +16,10 @@ Data files:
                    keyed by the evening the night began; asleep in minutes; awake stretches
                    only when Health Auto Export sends one record per sleep stage
   training.json    {"days": {"2027-01-03": [{"type": "Indoor Cycling", "kind": "cardio", "min": 45, "start": "07:10"}]}}
-                   one list of workouts per day; kind is strength, cardio, mobility or other
+                   one list of workouts per day; kind is strength, cardio, mobility or other.
+                   Entries with "source": "manual" (logged by text via ingest_log.py,
+                   for sessions Apple Health never saw) are preserved when a sync
+                   replaces a day's Health workouts.
 
 Usage (the deploy workflow runs this):
   python3 scripts/ingest_hae.py payload.json
@@ -160,9 +163,13 @@ def main() -> int:
         path = DATA_DIR / "training.json"
         old = json.loads(path.read_text()).get("days", {}) if path.exists() else {}
         new = copy.deepcopy(old)
-        # Each sync sends every workout of the days it covers, so a day is replaced whole.
+        # Each sync sends every workout of the days it covers, so a day's Health
+        # workouts are replaced whole — but manual entries (source: "manual",
+        # from ingest_log.py) are not in Health, so keep them.
         got = training_days(payload["workouts"])
-        new.update(got)
+        for day, workouts in got.items():
+            manual = [w for w in old.get(day, []) if w.get("source") == "manual"]
+            new[day] = workouts + [w for w in manual if w not in workouts]
         files["training.json"] = {"old": old, "new": new}
         print(f"workouts: {len(payload['workouts'])} received -> {sum(map(len, got.values()))} kept on {len(got)} days")
 
