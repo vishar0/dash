@@ -837,7 +837,7 @@ function collapsible(el, goal, brief) {
   const span = document.createElement("span"); span.className = "brief"; span.textContent = el.dataset.brief || "";
   h2.appendChild(span);
   el.dataset.name = goal.name;
-  el.id = goal.name.replace(/\s+/g, "-");
+  el.id = cardId(goal.name);
   el.classList.toggle("collapsed", folded.has(goal.name));
   h2.addEventListener("click", () => {
     el.classList.toggle("collapsed");
@@ -1366,57 +1366,82 @@ async function render(goal) {
   return collapsible(el, goal);
 }
 
+// All cards load at once. Each gets a placeholder (its title, folded or not as you left it)
+// in its place, so the side menu is there from the start and the order never shifts; a
+// card replaces its placeholder as soon as its data arrives.
+const cardId = name => name.replace(/\s+/g, "-");
 (async () => {
   const root = document.getElementById("goals");
-  // One card failing to load (say, the blog feed while offline) shouldn't hide the rest.
-  for (const g of GOALS) {
-    try { root.appendChild(await render(g)); }
-    catch (e) { console.warn(`${g.name}: ${e.message}`); }
-  }
+  const slots = GOALS.map(g => {
+    const ph = document.createElement("section");
+    ph.className = "goal loading"; ph.id = cardId(g.name); ph.dataset.name = g.name;
+    ph.classList.toggle("collapsed", folded.has(g.name));
+    ph.innerHTML = `<h2>${g.title || g.name}</h2>`;
+    root.appendChild(ph); return ph;
+  });
+  const menu = jumpMenu();
   updateFoldAll();
-  jumpMenu();
+  // One card failing to load (say, the blog feed while offline) shouldn't hide the rest.
+  await Promise.all(GOALS.map(async (g, i) => {
+    try { slots[i].replaceWith(await render(g)); }
+    catch (e) { console.warn(`${g.name}: ${e.message}`); slots[i].remove(); menu.drop(g.name); }
+  }));
+  updateFoldAll();
+  menu.openFromAddress();
 })();
 
 // Side menu: one link per card. Clicking opens that card, folds the others and scrolls to it;
 // the card in view is marked. A #name in the address (vish-da.sh/#sleep) opens there.
+// Cards are looked up by id each time, since a placeholder is swapped for its card.
 function jumpMenu() {
-  const nav = document.getElementById("jump"), cards = [...document.querySelectorAll(".goal")];
+  const nav = document.getElementById("jump");
+  const cards = () => [...document.querySelectorAll(".goal")];
   // A clicked card stays marked until you scroll yourself: near the bottom of the page
   // the window can't bring it to the top, and the scroll position would point elsewhere.
   let picked = null;
   // Opening a card from the menu folds the others, so it's the one card open (remembered
   // like any fold; "Expand all" brings the rest back).
-  const open = (el, smooth = true) => {
-    picked = el; mark();
-    for (const c of cards) {
-      c.classList.toggle("collapsed", c !== el);
-      c !== el ? folded.add(c.dataset.name) : folded.delete(c.dataset.name);
+  const open = (id, smooth = true) => {
+    picked = id; mark();
+    for (const c of cards()) {
+      c.classList.toggle("collapsed", c.id !== id);
+      c.id !== id ? folded.add(c.dataset.name) : folded.delete(c.dataset.name);
     }
     saveFolds(); updateFoldAll();
     // Land the title just under the sticky bar, measured now: its height changes with the
     // screen width (the menu row on phones, buttons wrapping).
+    const el = document.getElementById(id);
     const bar = document.querySelector(".controls").getBoundingClientRect().height;
     scrollTo({ top: el.getBoundingClientRect().top + scrollY - bar - 12, behavior: smooth ? "smooth" : "auto" });
-    history.replaceState(null, "", "#" + el.id);
+    history.replaceState(null, "", "#" + id);
   };
-  const links = cards.map(el => {
-    const a = document.createElement("a");
-    a.href = "#" + el.id; a.textContent = el.dataset.name;
-    a.onclick = e => { e.preventDefault(); open(el); };
-    nav.appendChild(a); return a;
-  });
+  for (const g of GOALS) {
+    const a = document.createElement("a"), id = cardId(g.name);
+    a.href = "#" + id; a.textContent = g.name; a.dataset.id = id;
+    a.onclick = e => { e.preventDefault(); open(id); };
+    nav.appendChild(a);
+  }
   const mark = () => {
+    const cs = cards(), links = [...nav.children];
     // The current card is the last one whose top is in the upper third of the window.
-    let i = 0;
-    if (picked) i = cards.indexOf(picked);
-    else cards.forEach((el, j) => { if (el.getBoundingClientRect().top < innerHeight / 3) i = j; });
-    if (!picked && innerHeight + scrollY >= document.body.scrollHeight - 2) i = cards.length - 1;
-    links.forEach((a, j) => a.setAttribute("aria-current", j === i));
+    let cur = cs[0]?.id;
+    if (picked) cur = picked;
+    else cs.forEach(el => { if (el.getBoundingClientRect().top < innerHeight / 3) cur = el.id; });
+    if (!picked && cs.length && innerHeight + scrollY >= document.body.scrollHeight - 2) cur = cs[cs.length - 1].id;
+    links.forEach(a => a.setAttribute("aria-current", a.dataset.id === cur));
   };
   addEventListener("scroll", mark, { passive: true }); mark();
   for (const ev of ["wheel", "touchmove", "keydown"]) addEventListener(ev, () => { picked = null; }, { passive: true });
-  const start = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
-  if (start?.classList.contains("goal")) open(start, false);   // on load: jump, a smooth scroll gets cancelled
+  return {
+    drop: name => nav.querySelector(`a[data-id="${cardId(name)}"]`)?.remove(),
+    // Once every card is in, so the jump lands where the page has settled; on load jump
+    // rather than scroll smoothly, which the browser would cancel.
+    openFromAddress: () => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (id && document.getElementById(id)?.classList.contains("goal")) open(id, false);
+      else mark();
+    },
+  };
 }
 </script>
 </body>
