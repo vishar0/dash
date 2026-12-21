@@ -806,8 +806,10 @@ function trendChart(points, zone, unit, { w = 96, h = 44, dates = false, dir = n
   }
   const lp = pts.at(-1);
   add("text", { class: "v", x: x(lp) + 8, y: y(lp.value) + 4 }, lp.value);
-  if (dates) add("text", { x: L, y: h - 2 }, pts.length > 1 ? fmtDate(pts[0].date).replace(/, \d{4}$/, "") : "");
-  if (dates) add("text", { x: L + PW, y: h - 2, "text-anchor": "end" }, pts.length > 1 ? fmtDate(lp.date).replace(/, \d{4}$/, "") : fmtDate(lp.date));
+  // Drop the year only when every test is in the same year.
+  const short = d => pts[0].date.slice(0, 4) === lp.date.slice(0, 4) ? fmtDate(d).replace(/, \d{4}$/, "") : fmtDate(d);
+  if (dates) add("text", { x: L, y: h - 2 }, pts.length > 1 ? short(pts[0].date) : "");
+  if (dates) add("text", { x: L + PW, y: h - 2, "text-anchor": "end" }, pts.length > 1 ? short(lp.date) : fmtDate(lp.date));
   return svg;
 }
 
