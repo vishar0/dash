@@ -23,3 +23,12 @@ Each entry (newest first in `books`):
 - If the book is already listed, update that entry instead of adding a second one (for example, a reread on a new date replaces the old date only if he says so).
 
 Commit message: `reading: <title>`. Reply with one line saying what was added and the date used.
+
+## Logging bloodwork and body measurements
+
+Vish sends lab report photos or PDFs, or messages like "waist 84 cm this morning". Add them to `public/data/measurements.json`, then commit and push (`measurements: <what>`).
+
+- **Blood tests** go in `blood`, one entry per test date: `{"date": "2027-03-28", "fasting": true, "results": [{"panel": "Lipids", "name": "LDL", "value": 128, "unit": "mg/dL", "lo": 75, "hi": 170}]}`. Copy every result with the range printed on that report (`lo`/`hi`, either may be `null`). Reuse the exact `name` and `panel` strings already in the file for the same test (for example "Vitamin D (25-OH)", "HbA1c", "AST (SGOT)"), converting units to the ones used there if a lab reports differently (mmol/L lipids to mg/dL: × 38.67 for cholesterol, × 88.57 for triglycerides). New tests (B12, ApoB, Lp(a)) get new names in a fitting panel.
+- **Never publish** personal identifiers printed on a report: name, date of birth, age, lab or patient ID, doctor. Reports sometimes carry the wrong name or age; ignore them. Only the test date and results go in the file.
+- **Body composition** goes in `body`: `{"date": "2027-01-10", "waist_cm": 84.0}`, `{"date": ..., "weight_kg": 58.1}`, or a DEXA scan with `body_fat_pct`, `lean_kg`, `fat_kg`, `visceral_fat_g` and regional numbers if the report has them. The card doesn't draw these yet.
+- Reply with what was added and anything outside range.

@@ -146,6 +146,18 @@
   .posts li > span { color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
   .posts a { color: var(--text); }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .nums .prev.flag { color: var(--text); font-weight: 600; }
+  .flags { font-size: 13px; color: var(--text); margin: 8px 0; }
+  button.linkish { font: inherit; font-size: 13px; color: var(--muted); background: none; border: none; padding: 0; cursor: pointer; }
+  button.linkish:hover { color: var(--text); }
+  .results { margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .results .panel { color: var(--muted); font-size: 12px; margin: 12px 0 4px; }
+  .results .r { display: grid; grid-template-columns: 180px 60px 70px 90px 1fr; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+  .results .r span { color: var(--muted); }
+  .results .r b { font-weight: 500; text-align: right; }
+  .results .r.flag span:first-child, .results .r.flag b, .results .r.flag .rng:nth-of-type(3) { color: var(--text); font-weight: 600; }
+  .results .rng { font-size: 12px; }
+  .body-comp { margin-top: 14px; }
   .tip {
     position: fixed; pointer-events: none; background: var(--text); color: var(--bg);
     font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; display: none;
@@ -196,6 +208,7 @@ const GOALS = [
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
   { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
+  { kind: "measurements", name: "measurements", title: "", file: "data/measurements.json" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -717,6 +730,89 @@ function cappedList(list, items, empty, archive, archiveLabel, CAP = 5) {
   if (more) more.onclick = () => { for (const li of list.querySelectorAll(".more")) li.hidden = false; more.remove(); };
 }
 
+// ---- measurements card (bloodwork + body composition, logged by message) ---
+// Headline markers use standard clinical bands, not the lab's printed ranges
+// (labs differ; some print loose ranges, e.g. LDL 75-170). Everything else is
+// flagged against the range printed on the report.
+const BLOOD_HEADLINE = [
+  { name: "LDL", bands: [[100, "optimal"], [130, "near optimal"], [160, "borderline high"], [190, "high"], [Infinity, "very high"]], good: ["optimal", "near optimal"] },
+  { name: "HDL", bands: [[40, "low"], [60, "ok"], [Infinity, "protective"]], good: ["ok", "protective"] },
+  { name: "Triglycerides", bands: [[150, "normal"], [200, "borderline high"], [Infinity, "high"]], good: ["normal"] },
+  { name: "HbA1c", bands: [[5.7, "normal"], [6.5, "prediabetes"], [Infinity, "diabetes"]], good: ["normal"] },
+  { name: "Vitamin D (25-OH)", label: "Vitamin D", bands: [[20, "deficient"], [30, "insufficient"], [Infinity, "sufficient"]], good: ["sufficient"] },
+];
+const band = (h, v) => h.bands.find(([lim]) => v < lim)[1];
+const outOfRange = r => (r.lo != null && r.value < r.lo) || (r.hi != null && r.value > r.hi);
+const rangeText = r => r.lo != null && r.hi != null ? `${r.lo}–${r.hi}` : r.lo != null ? `≥ ${r.lo}` : `< ${r.hi}`;
+const fmtDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
+const toDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+
+async function renderMeasurements(goal) {
+  const data = await (await fetch(goal.file, { cache: "no-store" })).json();
+  const tests = [...(data.blood || [])].sort((a, b) => b.date.localeCompare(a.date));
+  const latest = tests[0], prev = tests[1];
+  const find = (t, name) => t?.results.find(r => r.name === name);
+  const cell = (t, h, isLatest) => {
+    const r = find(t, h.name);
+    if (!r) return `<div class="val"><b>–</b></div>`;
+    const s = band(h, r.value), flag = !h.good.includes(s);
+    return `<div class="val${isLatest ? " main" : ""}"><b>${r.value}</b><span>${r.unit}</span>` +
+      `<div class="prev${flag ? " flag" : ""}">${s}</div></div>`;
+  };
+  const flagged = t => [
+    ...BLOOD_HEADLINE.flatMap(h => { const r = find(t, h.name); const s = r && band(h, r.value);
+      return r && !h.good.includes(s) ? [`${h.label || h.name} ${s}`] : []; }),
+    ...t.results.filter(r => !BLOOD_HEADLINE.some(h => h.name === r.name) && outOfRange(r))
+      .map(r => `${r.name} ${r.value} (range ${rangeText(r)})`),
+  ];
+
+  const el = document.createElement("section");
+  el.className = "goal";
+  el.innerHTML = `
+    <h2>${goal.title || goal.name}</h2>
+    ${latest ? `<div class="nums" style="--cols:${BLOOD_HEADLINE.length}">
+      <div></div>${BLOOD_HEADLINE.map(h => `<div class="head main">${h.label || h.name}</div>`).join("")}
+      <div class="row">${fmtDate(latest.date)}</div>${BLOOD_HEADLINE.map(h => cell(latest, h, true)).join("")}
+      ${prev ? `<div class="row">${fmtDate(prev.date)}</div>${BLOOD_HEADLINE.map(h => cell(prev, h, false)).join("")}` : ""}
+    </div>` : `<div class="note">No blood tests yet.</div>`}
+    <div class="summary" style="margin-top:20px"></div>
+    <div class="all-results"></div>
+    <div class="summary body-comp"></div>`;
+
+  const summary = el.querySelector(".summary"), all = el.querySelector(".all-results");
+  if (latest) {
+    const f = flagged(latest);
+    const btn = document.createElement("button"); btn.className = "linkish";
+    btn.textContent = `Show all ${latest.results.length} results`;
+    const table = document.createElement("div"); table.className = "results"; table.hidden = true;
+    const panels = [...new Set(latest.results.map(r => r.panel))];
+    table.innerHTML = panels.map(p => `<div class="panel">${p}</div>` + latest.results.filter(r => r.panel === p).map(r => {
+      const pr = find(prev, r.name);
+      return `<div class="r${outOfRange(r) ? " flag" : ""}"><span>${r.name}</span><b>${r.value}</b><span>${r.unit}</span>` +
+        `<span class="rng">${rangeText(r)}</span><span class="rng">${pr ? "prev " + pr.value : ""}</span></div>`;
+    }).join("")).join("");
+    btn.onclick = () => { table.hidden = !table.hidden; btn.textContent = table.hidden ? `Show all ${latest.results.length} results` : "Hide results"; };
+    all.append(btn, table);
+    all.insertAdjacentHTML("afterbegin", f.length ? `<div class="flags">Outside range on ${fmtDate(latest.date)}: ${f.join(" · ")}</div>` : "");
+  }
+  const body = data.body || [];
+  el.querySelector(".body-comp").innerHTML = body.length ? "" :
+    "Body composition: no readings yet (waist monthly, DEXA every 6–12 months).";
+
+  // Shared period buttons: which tests fall in the period; never empty, always points at the latest.
+  const show = r => {
+    const inRange = tests.filter(t => { const d = toDate(t.date); return d >= r.start && d <= r.end; });
+    const where = r.name === "week" ? "this week" : r.name === "month" ? "this month" : "in " + r.label;
+    summary.innerHTML = inRange.length
+      ? `${inRange.length} blood test${inRange.length > 1 ? "s" : ""} ${where}: ${inRange.map(t => fmtDate(t.date)).join(", ")}`
+      : `No blood tests ${where}` + (latest ? ` · latest ${fmtDate(latest.date)}` : "");
+  };
+  views.push(show); show(currentRange);
+  const brief = latest ? BLOOD_HEADLINE.map(h => { const r = find(latest, h.name); return r ? `${h.label || h.name} ${r.value} ${band(h, r.value)}` : ""; })
+    .filter(Boolean).join(" · ") + ` · ${fmtDate(latest.date)}` : "no readings yet";
+  return collapsible(el, goal, brief);
+}
+
 // ---- reading card (books logged by message; see CLAUDE.md) ----------------
 async function renderBooks(goal) {
   const books = (await (await fetch(goal.file, { cache: "no-store" })).json()).books.map(b => {
@@ -832,6 +928,7 @@ async function renderPosts(goal) {
 async function render(goal) {
   if (goal.kind === "posts") return renderPosts(goal);
   if (goal.kind === "books") return renderBooks(goal);
+  if (goal.kind === "measurements") return renderMeasurements(goal);
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
   const k = KINDS[goal.kind](goal, data);
 

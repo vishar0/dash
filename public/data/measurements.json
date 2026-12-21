@@ -1,0 +1,331 @@
+{
+ "blood": [
+  {
+   "date": "2026-12-20",
+   "fasting": true,
+   "results": [
+    {
+     "panel": "Lipids",
+     "name": "Total cholesterol",
+     "value": 226.3,
+     "unit": "mg/dL",
+     "lo": 150,
+     "hi": 250
+    },
+    {
+     "panel": "Lipids",
+     "name": "LDL",
+     "value": 161.4,
+     "unit": "mg/dL",
+     "lo": 75,
+     "hi": 170
+    },
+    {
+     "panel": "Lipids",
+     "name": "HDL",
+     "value": 45.2,
+     "unit": "mg/dL",
+     "lo": 30,
+     "hi": 70
+    },
+    {
+     "panel": "Lipids",
+     "name": "Triglycerides",
+     "value": 98.7,
+     "unit": "mg/dL",
+     "lo": 45,
+     "hi": 170
+    },
+    {
+     "panel": "Lipids",
+     "name": "VLDL",
+     "value": 19.7,
+     "unit": "mg/dL",
+     "lo": 10,
+     "hi": 35
+    },
+    {
+     "panel": "Glucose",
+     "name": "HbA1c",
+     "value": 5.61,
+     "unit": "%",
+     "lo": null,
+     "hi": 6.0
+    },
+    {
+     "panel": "Glucose",
+     "name": "Fasting glucose",
+     "value": 70.3,
+     "unit": "mg/dL",
+     "lo": 70,
+     "hi": 100
+    },
+    {
+     "panel": "Vitamins and iron",
+     "name": "Vitamin D (25-OH)",
+     "value": 26.3,
+     "unit": "ng/mL",
+     "lo": 30,
+     "hi": null
+    },
+    {
+     "panel": "Vitamins and iron",
+     "name": "Ferritin",
+     "value": 33.8,
+     "unit": "ng/mL",
+     "lo": 20,
+     "hi": 290
+    },
+    {
+     "panel": "Thyroid",
+     "name": "TSH",
+     "value": 0.78,
+     "unit": "µIU/mL",
+     "lo": 0.2,
+     "hi": 4.2
+    },
+    {
+     "panel": "Thyroid",
+     "name": "Free T3",
+     "value": 2.1,
+     "unit": "pg/mL",
+     "lo": 2.0,
+     "hi": 4.2
+    },
+    {
+     "panel": "Thyroid",
+     "name": "Free T4",
+     "value": 1.31,
+     "unit": "ng/dL",
+     "lo": 0.5,
+     "hi": 1.4
+    },
+    {
+     "panel": "Kidney",
+     "name": "Creatinine",
+     "value": 1.1,
+     "unit": "mg/dL",
+     "lo": 0.5,
+     "hi": 1.3
+    },
+    {
+     "panel": "Kidney",
+     "name": "Urea",
+     "value": 42.3,
+     "unit": "mg/dL",
+     "lo": 15,
+     "hi": 40
+    },
+    {
+     "panel": "Liver",
+     "name": "AST (SGOT)",
+     "value": 22.7,
+     "unit": "IU/L",
+     "lo": 5,
+     "hi": 40
+    },
+    {
+     "panel": "Liver",
+     "name": "ALT (SGPT)",
+     "value": 26.5,
+     "unit": "IU/L",
+     "lo": 5,
+     "hi": 40
+    },
+    {
+     "panel": "Liver",
+     "name": "Alkaline phosphatase",
+     "value": 45.6,
+     "unit": "IU/L",
+     "lo": 45,
+     "hi": 98
+    },
+    {
+     "panel": "Liver",
+     "name": "Bilirubin, total",
+     "value": 0.8,
+     "unit": "mg/dL",
+     "lo": 0.2,
+     "hi": 1.0
+    },
+    {
+     "panel": "Liver",
+     "name": "Bilirubin, direct",
+     "value": 0.1,
+     "unit": "mg/dL",
+     "lo": 0.0,
+     "hi": 0.3
+    },
+    {
+     "panel": "Liver",
+     "name": "Bilirubin, indirect",
+     "value": 0.7,
+     "unit": "mg/dL",
+     "lo": 0.1,
+     "hi": 1.0
+    },
+    {
+     "panel": "Liver",
+     "name": "Total protein",
+     "value": 7.6,
+     "unit": "g/dL",
+     "lo": 6.4,
+     "hi": 8.0
+    },
+    {
+     "panel": "Liver",
+     "name": "Albumin",
+     "value": 4.3,
+     "unit": "g/dL",
+     "lo": 3.5,
+     "hi": 5.2
+    },
+    {
+     "panel": "Liver",
+     "name": "Globulin",
+     "value": 3.3,
+     "unit": "g/dL",
+     "lo": 2.5,
+     "hi": 3.5
+    },
+    {
+     "panel": "Blood count",
+     "name": "Hemoglobin",
+     "value": 15.4,
+     "unit": "g/dL",
+     "lo": 12.0,
+     "hi": 16.0
+    },
+    {
+     "panel": "Blood count",
+     "name": "WBC",
+     "value": 6300,
+     "unit": "/µL",
+     "lo": 4000,
+     "hi": 10500
+    },
+    {
+     "panel": "Blood count",
+     "name": "Neutrophils",
+     "value": 65.3,
+     "unit": "%",
+     "lo": 50,
+     "hi": 70
+    },
+    {
+     "panel": "Blood count",
+     "name": "Lymphocytes",
+     "value": 29.0,
+     "unit": "%",
+     "lo": 20,
+     "hi": 40
+    },
+    {
+     "panel": "Blood count",
+     "name": "Eosinophils",
+     "value": 2.0,
+     "unit": "%",
+     "lo": 0.5,
+     "hi": 5.0
+    },
+    {
+     "panel": "Blood count",
+     "name": "Monocytes",
+     "value": 3.4,
+     "unit": "%",
+     "lo": 3,
+     "hi": 12
+    },
+    {
+     "panel": "Blood count",
+     "name": "Basophils",
+     "value": 0.3,
+     "unit": "%",
+     "lo": 0,
+     "hi": 1
+    },
+    {
+     "panel": "Blood count",
+     "name": "RBC",
+     "value": 5.01,
+     "unit": "10⁶/µL",
+     "lo": 4.0,
+     "hi": 5.5
+    },
+    {
+     "panel": "Blood count",
+     "name": "Hematocrit",
+     "value": 46.4,
+     "unit": "%",
+     "lo": 37,
+     "hi": 47
+    },
+    {
+     "panel": "Blood count",
+     "name": "MCV",
+     "value": 92.5,
+     "unit": "fL",
+     "lo": 80,
+     "hi": 100
+    },
+    {
+     "panel": "Blood count",
+     "name": "MCH",
+     "value": 31.8,
+     "unit": "pg",
+     "lo": 27,
+     "hi": 34
+    },
+    {
+     "panel": "Blood count",
+     "name": "MCHC",
+     "value": 34.4,
+     "unit": "g/dL",
+     "lo": 32,
+     "hi": 36
+    },
+    {
+     "panel": "Blood count",
+     "name": "RDW-CV",
+     "value": 12.2,
+     "unit": "%",
+     "lo": 11,
+     "hi": 16
+    },
+    {
+     "panel": "Blood count",
+     "name": "RDW-SD",
+     "value": 34.0,
+     "unit": "fL",
+     "lo": 35,
+     "hi": 56
+    },
+    {
+     "panel": "Blood count",
+     "name": "Platelets",
+     "value": 235,
+     "unit": "10³/µL",
+     "lo": 150,
+     "hi": 400
+    },
+    {
+     "panel": "Blood count",
+     "name": "MPV",
+     "value": 9.8,
+     "unit": "fL",
+     "lo": 6,
+     "hi": 12
+    },
+    {
+     "panel": "Blood count",
+     "name": "PDW",
+     "value": 16.0,
+     "unit": "fL",
+     "lo": 9,
+     "hi": 17
+    }
+   ]
+  }
+ ],
+ "body": []
+}
