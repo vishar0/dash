@@ -644,10 +644,10 @@ const KINDS = {
           const x = tally(start, end), avg = `avg ${num(x.days ? x.mmin / x.days : 0)} min/day`;
           if (end - start < 7 * 864e5)
             return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, avg) +
-              cell(x.strength, `of ${T.strength} sessions`) + cell(num(x.cardio), `of ${T.cardio} min`);
+              cell(x.strength, `of ${T.strength} sessions`, x.smin ? `${num(x.smin)} min in all` : "") + cell(num(x.cardio), `of ${T.cardio} min`);
           const wks = x.days / 7 || 1;
           return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, avg) +
-            cell((x.strength / wks).toFixed(1), "sessions/week", `${x.strength} in all`) +
+            cell((x.strength / wks).toFixed(1), "sessions/week", `${x.strength} in all · ${num(x.smin)} min`) +
             cell(num(x.cardio / wks), "min/week", `${num(x.cardio)} min in all`);
         };
         return `<div class="nums" style="--cols:3">` +
