@@ -729,30 +729,6 @@
      "unit": "fL",
      "lo": 9.4,
      "hi": 12.4
-    },
-    {
-     "panel": "Urine",
-     "name": "Urine specific gravity",
-     "value": 1.012,
-     "unit": "",
-     "lo": 1.005,
-     "hi": 1.03
-    },
-    {
-     "panel": "Urine",
-     "name": "Urine pH",
-     "value": 7.5,
-     "unit": "",
-     "lo": 5.0,
-     "hi": 8.5
-    },
-    {
-     "panel": "Urine",
-     "name": "Urobilinogen",
-     "value": 0.2,
-     "unit": "EU/dL",
-     "lo": 0.2,
-     "hi": 1.0
     }
    ]
   }
