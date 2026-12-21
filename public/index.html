@@ -15,10 +15,10 @@
     --none: #efefef;
     --some: #a3b4c8;
     --met: #1b64be;
-    --protein: #257de0;
+    --protein: #6a4ce2;
     --carbs: #f47230;
     --fat: #00b894;
-    --warn: #b45309;
+    --warn: #fbb315;
     --strength: var(--protein); --cardio: var(--carbs); --mobility: var(--fat);
   }
   @media (prefers-color-scheme: dark) {
@@ -32,10 +32,10 @@
       --none: #2c2c2c;
       --some: #45536a;
       --met: #519ced;
-      --protein: #338ced;
+      --protein: #9887ef;
       --carbs: #e76624;
       --fat: #00a888;
-      --warn: #f0b429;
+      --warn: #fbb315;
     }
   }
   :root[data-theme="dark"] {
@@ -48,10 +48,10 @@
     --none: #2c2c2c;
     --some: #45536a;
     --met: #519ced;
-    --protein: #338ced;
+    --protein: #9887ef;
     --carbs: #e76624;
     --fat: #00a888;
-    --warn: #f0b429;
+    --warn: #fbb315;
   }
   * { box-sizing: border-box; }
   body {
@@ -149,21 +149,25 @@
   .posts li > span { color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
   .posts a { color: var(--text); }
   .note { color: var(--muted); font-size: 12px; margin-top: 8px; }
-  .nums .prev.flag { color: var(--warn); font-weight: 600; }
+  .nums .prev.flag { color: var(--text); font-weight: 600; }
+  .wd::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 5px; vertical-align: 0; }
+  .nums .prev.flag::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-right: 5px; vertical-align: 0; }
   .nums .trend { margin-top: 4px; }
   svg.trend { display: block; overflow: visible; }
   svg.trend text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
   svg.trend text.v { fill: var(--text); font-weight: 600; }
   .flags { font-size: 13px; color: var(--text); margin: 8px 0; }
-  .flags b { color: var(--warn); font-weight: 600; }
+  .flags b { font-weight: 600; }
   button.linkish { font: inherit; font-size: 13px; color: var(--muted); background: none; border: none; padding: 0; cursor: pointer; }
   button.linkish:hover { color: var(--text); }
   .results { margin-top: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
   .results .panel { color: var(--muted); font-size: 12px; margin: 12px 0 4px; }
-  .results .r { display: grid; grid-template-columns: 180px 60px 70px 90px 1fr; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); }
+  .results .r { display: grid; grid-template-columns: 180px 76px 70px 90px 1fr; gap: 8px; padding: 2px 0; border-bottom: 1px solid var(--line); }
   .results .r span { color: var(--muted); }
   .results .r b { font-weight: 500; text-align: right; }
-  .results .r.flag span:first-child, .results .r.flag b, .results .r.flag .rng:nth-of-type(3) { color: var(--warn); font-weight: 600; }
+  .results .r.flag span:first-child, .results .r.flag b, .results .r.flag .rng:nth-of-type(3) { color: var(--text); font-weight: 600; }
+  .results .r.flag b::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 5px; vertical-align: 1px; }
+  .results .r b { white-space: nowrap; }
   .results .r { cursor: pointer; }
   .results .r:hover span:first-child { color: var(--text); }
   .results .r span:first-child::before { content: "▸ "; color: var(--faint); font-size: 10px; }
@@ -791,7 +795,7 @@ function trendChart(points, zone, unit, { w = 96, h = 44, dates = false } = {}) 
   pts.forEach((p, i) => {
     const last = i === pts.length - 1;
     add("circle", { cx: x(p), cy: y(p.value), r: last ? 4.5 : 3.5, stroke: "var(--bg)", "stroke-width": 2,
-      fill: inZone(p.value) ? "var(--text)" : "var(--warn)" });
+      fill: inZone(p.value) ? "var(--met)" : "var(--warn)" });
     hover(add("circle", { cx: x(p), cy: y(p.value), r: 10, fill: "transparent" }), `${fmtDate(p.date)}: ${p.value} ${unit}`);
   });
   const lp = pts.at(-1);
@@ -831,7 +835,7 @@ async function renderBloodwork(goal) {
       ${prev ? `<div class="row">${fmtDate(prev.date)}</div>${BLOOD_HEADLINE.map(h => cell(prev, h, false)).join("")}` : ""}
       <div class="row" style="align-self:center">Trend</div>${BLOOD_HEADLINE.map((h, i) => `<div class="trend" data-i="${i}"></div>`).join("")}
     </div>
-    <div class="foot" style="margin-top:8px"><div class="legend"><span><i style="background:var(--met);opacity:.3"></i>target zone</span><span><i class="dot" style="background:var(--warn)"></i>outside target</span><span>click any result in the full list for its trend</span></div></div>` : `<div class="note">No blood tests yet.</div>`}
+    <div class="foot" style="margin-top:8px"><div class="legend"><span><i style="background:var(--met);opacity:.3"></i>target zone</span><span><i class="dot" style="background:var(--met)"></i>in target</span><span><i class="dot" style="background:var(--warn)"></i>outside target</span><span>click any result in the full list for its trend</span></div></div>` : `<div class="note">No blood tests yet.</div>`}
     <div class="summary" style="margin-top:20px"></div>
     <div class="all-results"></div>`;
 
@@ -866,7 +870,7 @@ async function renderBloodwork(goal) {
     });
     btn.onclick = () => { table.hidden = !table.hidden; btn.textContent = table.hidden ? "Show all results" : "Hide results"; };
     all.append(btn, table);
-    all.insertAdjacentHTML("afterbegin", f.length ? `<div class="flags">Outside range on ${fmtDate(latest.date)}: ${f.join(" · ")}</div>` : "");
+    all.insertAdjacentHTML("afterbegin", f.length ? `<div class="flags">Outside range on ${fmtDate(latest.date)}: ${f.map(x => `<span class="wd">${x}</span>`).join(" · ")}</div>` : "");
   }
 
   // Shared period buttons: which tests fall in the period; never empty, always points at the latest.
