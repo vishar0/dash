@@ -787,7 +787,7 @@ async function renderBloodwork(goal) {
   if (latest) {
     const f = flagged(latest);
     const btn = document.createElement("button"); btn.className = "linkish";
-    btn.textContent = `Show all ${latest.results.length} results`;
+    btn.textContent = "Show all results";
     const table = document.createElement("div"); table.className = "results"; table.hidden = true;
     const panels = [...new Set(latest.results.map(r => r.panel))];
     table.innerHTML = panels.map(p => `<div class="panel">${p}</div>` + latest.results.filter(r => r.panel === p).map(r => {
@@ -795,7 +795,7 @@ async function renderBloodwork(goal) {
       return `<div class="r${outOfRange(r) ? " flag" : ""}"><span>${r.name}</span><b>${r.value}</b><span>${r.unit}</span>` +
         `<span class="rng">${rangeText(r)}</span><span class="rng">${pr ? "prev " + pr.value : ""}</span></div>`;
     }).join("")).join("");
-    btn.onclick = () => { table.hidden = !table.hidden; btn.textContent = table.hidden ? `Show all ${latest.results.length} results` : "Hide results"; };
+    btn.onclick = () => { table.hidden = !table.hidden; btn.textContent = table.hidden ? "Show all results" : "Hide results"; };
     all.append(btn, table);
     all.insertAdjacentHTML("afterbegin", f.length ? `<div class="flags">Outside range on ${fmtDate(latest.date)}: ${f.join(" · ")}</div>` : "");
   }
