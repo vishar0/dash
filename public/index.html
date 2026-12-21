@@ -635,15 +635,26 @@ const KINDS = {
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">avg ${num(wk.mmin / wk.days)} min/day · last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
         <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
-      // Each goal in its own unit. A week: mobility avg min/day, strength sessions, cardio
-      // minutes, against the targets. Longer periods: per-week averages, totals in small print.
-      line: (start, end) => {
-        const x = tally(start, end), mob = `mobility <b>${x.mob}</b> of ${x.days} days at ${T.mobility}+ · avg <b>${num(x.days ? x.mmin / x.days : 0)}</b> min/day`;
-        if (end - start < 7 * 864e5)
-          return `${mob} · strength <b>${x.strength}</b> of ${T.strength} sessions · cardio <b>${num(x.cardio)}</b> of ${T.cardio} min`;
-        const wks = x.days / 7;
-        return `${mob} · strength avg <b>${wks ? (x.strength / wks).toFixed(1) : 0}</b> sessions/week · cardio avg <b>${num(wks ? x.cardio / wks : 0)}</b> min/week` +
-          ` <span style="color:var(--muted)">· in all ${x.strength} sessions, ${num(x.cardio)} min cardio, ${(x.all / 60).toFixed(1)} h trained</span>`;
+      // A small table under the chart, one row for the period and one for the one before,
+      // each goal in its own unit. A week counts against the targets; longer periods
+      // average per week, with the totals under them.
+      line: (start, end) => { const x = tally(start, end);
+        return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio`; },
+      summary: (r, soFar) => {
+        const cell = (b, unit, sub) => `<div class="val"><b>${b}</b><span>${unit}</span>${sub ? `<div class="prev">${sub}</div>` : ""}</div>`;
+        const row = (label, start, end) => {
+          const x = tally(start, end), avg = `avg ${num(x.days ? x.mmin / x.days : 0)} min/day`;
+          if (end - start < 7 * 864e5)
+            return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, avg) +
+              cell(x.strength, `of ${T.strength} sessions`) + cell(num(x.cardio), `of ${T.cardio} min`);
+          const wks = x.days / 7 || 1;
+          return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, avg) +
+            cell((x.strength / wks).toFixed(1), "sessions/week", `${x.strength} in all`) +
+            cell(num(x.cardio / wks), "min/week", `${num(x.cardio)} min in all`);
+        };
+        return `<div class="nums" style="--cols:3">` +
+          `<div></div><div class="head">mobility · days at ${T.mobility}+</div><div class="head">strength</div><div class="head">cardio</div>` +
+          row(r.label + soFar, r.start, r.end) + (r.prev ? row(`Last ${r.name}`, ...r.prev) : "") + `</div>`;
       },
       view: r => r.kind === "grid" ? strips(r) : tracker(r),
       legend: `<span><i style="background:var(--met)"></i>goal met</span>
@@ -1341,7 +1352,7 @@ async function render(goal) {
   const view = el.querySelector(".view"), summary = el.querySelector(".summary");
   const show = r => {
     const soFar = r.end > today ? " so far" : "";
-    summary.innerHTML = `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
+    summary.innerHTML = k.summary ? k.summary(r, soFar) : `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${k.line(...r.prev)}</div>` : "");
     el.querySelector(".legend").innerHTML = r.kind === "grid" && k.gridLegend ? k.gridLegend : k.legend;
     view.replaceChildren(k.view ? k.view(r) : r.kind === "bars" ? bars(k, r.start, r.end) : yearGrid(k, r.start, r.end));
