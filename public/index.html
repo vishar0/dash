@@ -662,8 +662,8 @@ const KINDS = {
       // Folded card: the period in the goals' units, short.
       brief: r => { const x = tally(r.start, r.end), wks = x.days / 7 || 1;
         return `mobility ${x.mob} of ${x.days} days · ` + (r.end - r.start < 7 * 864e5
-          ? `strength ${x.strength} of ${T.strength} · cardio ${num(x.cardio)} of ${T.cardio} min`
-          : `strength ${(x.strength / wks).toFixed(1)}/week · cardio ${num(x.cardio / wks)} min/week`); },
+          ? `strength ${x.strength} of ${T.strength} sessions · cardio ${num(x.cardio)} of ${T.cardio} min`
+          : `strength ${(x.strength / wks).toFixed(1)} sessions/week · cardio ${num(x.cardio / wks)} min/week`); },
     };
   },
 };
