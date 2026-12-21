@@ -1387,7 +1387,11 @@ async function render(goal) {
 // the card in view is marked. A #name in the address (vish-da.sh/#sleep) opens there.
 function jumpMenu() {
   const nav = document.getElementById("jump"), cards = [...document.querySelectorAll(".goal")];
+  // A clicked card stays marked until you scroll yourself: near the bottom of the page
+  // the window can't bring it to the top, and the scroll position would point elsewhere.
+  let picked = null;
   const open = el => {
+    picked = el; mark();
     if (el.classList.contains("collapsed")) el.querySelector("h2").click();
     el.scrollIntoView({ behavior: "smooth" });
     history.replaceState(null, "", "#" + el.id);
@@ -1401,11 +1405,13 @@ function jumpMenu() {
   const mark = () => {
     // The current card is the last one whose top is in the upper third of the window.
     let i = 0;
-    cards.forEach((el, j) => { if (el.getBoundingClientRect().top < innerHeight / 3) i = j; });
-    if (innerHeight + scrollY >= document.body.scrollHeight - 2) i = cards.length - 1;
+    if (picked) i = cards.indexOf(picked);
+    else cards.forEach((el, j) => { if (el.getBoundingClientRect().top < innerHeight / 3) i = j; });
+    if (!picked && innerHeight + scrollY >= document.body.scrollHeight - 2) i = cards.length - 1;
     links.forEach((a, j) => a.setAttribute("aria-current", j === i));
   };
   addEventListener("scroll", mark, { passive: true }); mark();
+  for (const ev of ["wheel", "touchmove", "keydown"]) addEventListener(ev, () => { picked = null; }, { passive: true });
   const start = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
   if (start?.classList.contains("goal")) open(start);
 }
