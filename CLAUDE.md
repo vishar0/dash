@@ -54,7 +54,7 @@ Commit message: `reading: <title>`. Reply with one line saying what was added an
 
 ## Logging bloodwork and body measurements
 
-Vish sends lab report photos or PDFs, or a DEXA report, in a Claude Code session. Add them to `public/data/measurements.json`, then commit and push (`measurements: <what>`). Weight, waist and scale body fat % arrive by `/log` instead.
+Vish sends lab report photos or PDFs, or a DEXA report, in a Claude Code session. Add blood tests to `public/data/bloodwork.json` and DEXA scans to `public/data/body-comp.json`, then commit and push (`bloodwork: <date>` or `body comp: <what>`). Weight, waist and scale body fat % arrive by `/log` instead.
 
 - **Blood tests** go in `blood`, one entry per test date: `{"date": "2027-03-28", "fasting": true, "results": [{"panel": "Lipids", "name": "LDL", "value": 128, "unit": "mg/dL", "lo": 75, "hi": 170}]}`. Copy every result with the range printed on that report (`lo`/`hi`, either may be `null`). Reuse the exact `name` and `panel` strings already in the file for the same test (for example "Vitamin D (25-OH)", "HbA1c", "AST (SGOT)"), converting units to the ones used there if a lab reports differently (mmol/L lipids to mg/dL: × 38.67 for cholesterol, × 88.57 for triglycerides). New tests (B12, ApoB, Lp(a)) get new names in a fitting panel.
 - **Never publish** personal identifiers printed on a report: name, date of birth, age, lab or patient ID, doctor. Reports sometimes carry the wrong name or age; ignore them. Only the test date and results go in the file.

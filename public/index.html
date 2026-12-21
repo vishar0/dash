@@ -219,14 +219,14 @@ applyTheme(localStorage.getItem("dash-theme") || "auto");
 //   kind "posts":     reads the blog's Atom feed; a week counts if it has a post
 const GOALS = [
   { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 20 },
-  { kind: "winddown", name: "wind-down", title: "", file: "data/winddown.json" },
+  { kind: "winddown", name: "wind-down", title: "", file: "data/wind-down.json" },
   { kind: "sleep", name: "sleep", title: "", file: "data/sleep.json" },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
   { kind: "training", name: "training", title: "", file: "data/training.json", strength: 4, cardio: 90, mobility: 20 },
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
   { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
-  { kind: "bloodwork", name: "bloodwork", title: "", file: "data/measurements.json" },
+  { kind: "bloodwork", name: "bloodwork", title: "", file: "data/bloodwork.json" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

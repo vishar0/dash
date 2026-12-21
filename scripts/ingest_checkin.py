@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Store one morning check-in in public/data/winddown.json.
+Store one morning check-in in public/data/wind-down.json.
 
 Payload (the repository_dispatch client_payload, sent by the Worker's /checkin):
   {"night": "2027-01-03", "screens": true, "journal": false}
 
-winddown.json:
+wind-down.json:
   {"days": {"2027-01-03": {"screens": true, "journal": false}}}
 
 `night` is the evening the answers are about. Answering again for the same
@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent.parent / "public" / "data" / "winddown.json"
+OUT = Path(__file__).resolve().parent.parent / "public" / "data" / "wind-down.json"
 
 
 def main() -> int:

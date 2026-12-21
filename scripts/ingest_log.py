@@ -139,7 +139,7 @@ def reading(action: str, b: dict) -> str:
 
 def body(action: str, e: dict) -> str:
     day = date_of(e.get("date"))
-    data = load("measurements.json", {"blood": [], "body": []})
+    data = load("body-comp.json", {"body": []})
     entries = data.setdefault("body", [])
     # Manual measurements only; DEXA entries carry "source": "dexa" and are left alone.
     same = next((x for x in entries if x.get("date") == day and not set(x) - {"date", *BODY_FIELDS}), None)
@@ -162,7 +162,7 @@ def body(action: str, e: dict) -> str:
         else:
             entries.append({"date": day, **vals})
     entries.sort(key=lambda x: x["date"])
-    save("measurements.json", data)
+    save("body-comp.json", data)
     now = next((x for x in entries if x.get("date") == day and not set(x) - {"date", *BODY_FIELDS}), {})
     shown = ", ".join(f"{k} {now[k]}" for k in BODY_FIELDS if k in now) or "nothing"
     return f"body {day} {action}: now {shown}"

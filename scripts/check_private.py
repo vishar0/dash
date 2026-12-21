@@ -27,7 +27,7 @@ FORBIDDEN = re.compile(
 
 
 def main() -> int:
-    path = DATA / "measurements.json"
+    path = DATA / "bloodwork.json"
     if not path.exists():
         return 0
     data = json.loads(path.read_text(encoding="utf-8"))
