@@ -3,8 +3,9 @@
 //   POST /          Health Auto Export's REST API posts. Keeps the metrics and the
 //                   workouts the dashboard uses and dispatches them (event: health-sync).
 //   POST /checkin   Wind-down, about last night: {"screens": true, "journal": false}, or
-//                   {"night": "2026-12-20", "action": "delete"} to clear a night. Posted by the
-//                   iPhone Shortcut or by an assistant Vish texts. Dispatches event: checkin.
+//                   {"night": "2026-12-20", "action": "delete"} to clear a night. Posted by an
+//                   assistant Vish texts. Without "night", the night before today in the sender's
+//                   time zone is used. Dispatches event: checkin.
 //   POST /log       Frequent entries with no automatic path: a workout Apple Health never saw,
 //                   a finished book, weight, waist or body fat %, with an action (add, set,
 //                   delete). Checked here so a bad entry fails at once; scripts/ingest_log.py

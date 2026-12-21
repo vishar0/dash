@@ -7,7 +7,7 @@ Live at [vish-da.sh](https://vish-da.sh).
 ## How data gets here
 
 - **Apple Health** (meditation, nutrition, sleep, workouts): the Health Auto Export iPhone app posts to a Cloudflare Worker (`worker/`), which triggers the deploy workflow to update `public/data/` and redeploy.
-- **Morning check-in** (wind-down): two Yes/No answers posted to the Worker's `/checkin`, by an iPhone Shortcut or by texting Muse.
+- **Morning check-in** (wind-down): text Muse two Yes/No answers each morning; it posts them to the Worker's `/checkin`.
 - **Workouts without the Watch, books, weight, waist and body fat %**: text Muse, which posts them to the Worker's `/log`.
 - **Bloodwork and DEXA scans**: logged in a Claude Code session on this repo, following `CLAUDE.md`. A privacy check blocks the deploy if infection screens or urine results ever land in the data.
 - **Writing**: read from the blog's feed in the browser.

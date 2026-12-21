@@ -20,6 +20,8 @@ Every entry has a key, and an action that says what to do with it:
 | Weight, waist, body fat % | date + measurement | `set` (default) writes the given values and keeps the others; `delete` clears the listed ones (all if none listed) |
 | Wind-down (`/checkin`) | night | answering again overwrites; `{"night": ..., "action": "delete"}` clears the night |
 
+Wind-down answers: `{"night": "2026-12-20", "screens": true, "journal": false}`. Always send `night`, the evening the answers are about (usually yesterday where Vish is). Without it the Worker guesses from where the request comes from, which is Muse's server, not Vish.
+
 Payloads:
 
 - **Workout** (no Watch, or an app without Health sync such as Bodyweight Warrior): `{"kind": "training", "action": "add", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility", "min": 20}}`. `kind` is strength, cardio, mobility or other; add `"start": "HH:MM"` only if he gives a time. "Another 20 min of mobility" is `add`; "today's mobility was 30 min total" is `set`; "remove today's mobility" is `delete` with `{"date", "kind"}`. Don't log a session the Watch already recorded.
