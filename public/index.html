@@ -824,7 +824,7 @@ async function renderBloodwork(goal) {
     const s = band(h, r.value), flag = !h.good.includes(s);
     return `<div class="val${isLatest ? " main" : ""}"><b>${r.value}</b><span>${r.unit}</span>` +
       `<div class="prev${flag ? " flag" : ""}">${s}</div>` +
-      (isLatest ? `<div class="prev">${h.target}</div><div class="prev">${h.dir === "lower" ? "↓ lower" : "↑ higher"} is better</div>` : "") + `</div>`;
+      (isLatest ? `<div class="prev" title="${h.dir} is better">${h.dir === "lower" ? "↓" : "↑"} ${h.target}</div>` : "") + `</div>`;
   };
   const flagged = t => [
     ...BLOOD_HEADLINE.flatMap(h => { const r = find(t, h.name); const s = r && band(h, r.value);
