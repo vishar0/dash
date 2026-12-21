@@ -618,8 +618,8 @@ const KINDS = {
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
         <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">avg ${num(ytd.mmin / ytdWk)} min/week</div></div>
-        <div class="val main"><b>${(ytd.strength / ytdWk).toFixed(1)}</b><span>sessions/week avg</span><div class="prev">goal ${T.strength} · avg ${num(ytd.smin / ytdWk)} min/week</div></div>
-        <div class="val main"><b>${num(ytd.cardio / ytdWk)}</b><span>min/week avg</span><div class="prev">goal ${T.cardio}</div></div>
+        <div class="val main"><b>${(ytd.strength / ytdWk).toFixed(1)}</b><span>sessions/week avg</span><div class="prev">avg ${num(ytd.smin / ytdWk)} min/week</div></div>
+        <div class="val main"><b>${num(ytd.cardio / ytdWk)}</b><span>min/week avg</span></div>
         <div class="row">This week</div>
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">${num(wk.mmin)} min · last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">${num(wk.smin)} min · last week ${lw.strength}</div></div>
