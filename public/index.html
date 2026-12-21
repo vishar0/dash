@@ -632,7 +632,7 @@ const KINDS = {
         <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${(ytd.strength / ytdWk).toFixed(1)} sessions/week</div></div>
         <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${num(ytd.cardio / ytdWk)} min/week</div></div>
         <div class="row">This week</div>
-        <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.mob} of 7</div></div>
+        <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">avg ${num(wk.mmin / wk.days)} min/day · last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
         <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
       line: (start, end) => { const x = tally(start, end);
