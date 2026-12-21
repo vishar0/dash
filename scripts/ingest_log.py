@@ -13,8 +13,8 @@
                                "words": 270000, "words_exact": false, "url": ..., "rating": 4}}
       A finished book (see CLAUDE.md). A book with the same title is replaced.
 
-  {"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0}}
-      Weight and/or waist. Merged with an entry already on that date.
+  {"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0, "body_fat_pct": 21.5}}
+      Any of weight, waist, body fat % (from a scale). Merged with a same-date entry of these.
 
 Bloodwork and scans (DEXA) are not taken here: they are rare, and a Claude Code session on
 the repo logs them following CLAUDE.md. Unknown fields are dropped, never stored.
@@ -35,7 +35,7 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 TIME = re.compile(r"\d{2}:\d{2}")
 WORKOUT_KINDS = ("strength", "cardio", "mobility", "other")
 BOOK_FIELDS = ("title", "author", "read", "pages", "words", "words_exact", "url", "rating")
-BODY_FIELDS = ("weight_kg", "waist_cm")
+BODY_FIELDS = ("weight_kg", "waist_cm", "body_fat_pct")
 
 
 class Bad(Exception):
@@ -104,6 +104,8 @@ def log_reading(b: dict) -> str:
 def log_body(e: dict) -> str:
     day = date_of(e.get("date"))
     vals = {k: number(e[k], k) for k in BODY_FIELDS if k in e}
+    if vals.get("body_fat_pct", 0) >= 70:
+        raise Bad("body_fat_pct must be a percentage")
     if not vals:
         raise Bad(f"one of {', '.join(BODY_FIELDS)} required")
 

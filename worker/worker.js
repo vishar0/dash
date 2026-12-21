@@ -6,7 +6,7 @@
 //                   Posted by the iPhone Shortcut or by an assistant Vish texts.
 //                   Dispatches event: checkin.
 //   POST /log       Frequent entries with no automatic path: a workout Apple Health
-//                   never saw, a finished book, weight or waist. Dispatches event: log;
+//                   never saw, a finished book, weight, waist or body fat %. Dispatches event: log;
 //                   scripts/ingest_log.py validates. Bloodwork and scans are not taken here.
 //
 // GITHUB_TOKEN: fine-grained, vishar0/dash only, Contents: read and write.
@@ -73,7 +73,7 @@ async function checkin(body, env, zone) {
 // Shape check only; scripts/ingest_log.py does the real validation.
 //   {"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility", "min": 20}}
 //   {"kind": "reading",  "book":  {"title": ..., "author": ..., "read": "2027-01-12", ...}}
-//   {"kind": "body",     "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84}}
+//   {"kind": "body",     "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84, "body_fat_pct": 21.5}}
 const LOG_KINDS = { training: "entry", reading: "book", body: "entry" };
 
 async function manualLog(body, env) {
