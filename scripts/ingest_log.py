@@ -1,28 +1,23 @@
 #!/usr/bin/env python3
-"""Store one manual log entry (reading, measurements, training) from /log.
+"""Store one manual entry posted to the Worker's /log (repository_dispatch event "log").
 
-Payload (the repository_dispatch client_payload, event type "log"):
+/log is for frequent entries that have no automatic path:
 
-  {"kind": "reading", "book": {"title": ..., "author": ..., "read": "2027-01-12",
-     "pages": 552, "words": 270000, "words_exact": false, "url": "https://...",
-     "rating": 4}}                      # rating optional
+  {"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility",
+                                 "min": 20, "start": "07:30"}}       # start optional
+      A session Apple Health never saw (no Watch, an app without Health sync). Stored with
+      "source": "manual" so a later Health sync, which replaces a day's Health workouts,
+      keeps it. An identical re-send changes nothing.
 
-  {"kind": "body", "entry": {"date": "2027-01-10", "waist_cm": 84.0}}
-  {"kind": "blood", "entry": {"date": "2027-03-28", "fasting": true,
-     "results": [{"panel": "Lipids", "name": "LDL", "value": 128,
-                  "unit": "mg/dL", "lo": 75, "hi": 170}]}}
-  {"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility",
-     "kind": "mobility", "min": 20, "start": "07:30"}}  # start optional
-     For sessions Apple Health never sees (no Watch, app without Health
-     sync). Stored with "source": "manual" so a later Health sync, which
-     replaces a day's workouts whole, preserves it (see ingest_hae.py).
-     An identical re-send is a no-op.
+  {"kind": "reading", "book": {"title": ..., "author": ..., "read": "2027-01-12", "pages": 552,
+                               "words": 270000, "words_exact": false, "url": ..., "rating": 4}}
+      A finished book (see CLAUDE.md). A book with the same title is replaced.
 
-Allowlist-only: unknown fields are dropped, never stored. A blood payload
-containing an infection-screen or urinalysis result is rejected whole
-(CLAUDE.md: those never publish, in any form), so a mistake upstream
-fails loudly instead of publishing. Same-date / same-title entries are
-replaced, not duplicated, so re-sending is idempotent.
+  {"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0}}
+      Weight and/or waist. Merged with an entry already on that date.
+
+Bloodwork and scans (DEXA) are not taken here: they are rare, and a Claude Code session on
+the repo logs them following CLAUDE.md. Unknown fields are dropped, never stored.
 
 Usage (the deploy workflow runs this):
   python3 scripts/ingest_log.py payload.json
@@ -37,167 +32,107 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-FORBIDDEN = re.compile(
-    r"\b(hiv|hepatitis|hbsag|anti-hcv|syphilis|rpr|vdrl|chlamydia|gonorrhea|"
-    r"gonorrhoea|urinalysis|urine)\b",
-    re.I,
-)
-
-BOOK_FIELDS = ("title", "author", "read", "pages", "words", "words_exact", "url", "rating")
-BODY_FIELDS = (
-    "date", "waist_cm", "weight_kg", "body_fat_pct", "lean_kg", "fat_kg",
-    "visceral_fat_g",
-)
-RESULT_FIELDS = ("panel", "name", "value", "unit", "lo", "hi")
-WORKOUT_KINDS = ("strength", "cardio", "mobility", "other")
 TIME = re.compile(r"\d{2}:\d{2}")
+WORKOUT_KINDS = ("strength", "cardio", "mobility", "other")
+BOOK_FIELDS = ("title", "author", "read", "pages", "words", "words_exact", "url", "rating")
+BODY_FIELDS = ("weight_kg", "waist_cm")
 
 
-def fail(msg: str) -> int:
-    print(f"ingest_log: {msg}")
-    return 1
+class Bad(Exception):
+    pass
 
 
 def load(name: str, default):
     path = DATA / name
-    return json.loads(path.read_text()) if path.exists() else default
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
 def save(name: str, data) -> None:
-    (DATA / name).write_text(json.dumps(data, indent=1) + "\n")
+    (DATA / name).write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def log_reading(book) -> int:
-    if not isinstance(book, dict):
-        return fail("reading: book must be an object")
-    entry = {k: book[k] for k in BOOK_FIELDS if k in book}
-    if not entry.get("title") or not entry.get("author"):
-        return fail("reading: title and author required")
-    if not DATE.fullmatch(str(entry.get("read", ""))):
-        return fail("reading: read must be YYYY-MM-DD")
-    if "rating" in entry and entry["rating"] not in (1, 2, 3, 4, 5):
-        return fail("reading: rating must be 1-5")
-
-    data = load("reading.json", {"books": []})
-    books = [b for b in data.get("books", []) if b.get("title") != entry["title"]]
-    books.append(entry)
-    books.sort(key=lambda b: b.get("read", ""), reverse=True)  # newest first
-    if books == data.get("books"):
-        print(f"reading: {entry['title']}: no change")
-        return 0
-    data["books"] = books
-    save("reading.json", data)
-    print(f"reading: {entry['title']} ({entry['read']})")
-    return 0
+def date_of(value) -> str:
+    if not DATE.fullmatch(str(value or "")):
+        raise Bad("date must be YYYY-MM-DD")
+    return value
 
 
-def log_body(entry_in) -> int:
-    if not isinstance(entry_in, dict):
-        return fail("body: entry must be an object")
-    entry = {k: entry_in[k] for k in BODY_FIELDS if k in entry_in}
-    if not DATE.fullmatch(str(entry.get("date", ""))):
-        return fail("body: date must be YYYY-MM-DD")
-    if len(entry) < 2:
-        return fail("body: no measurement fields")
-
-    data = load("measurements.json", {"blood": [], "body": []})
-    body = [e for e in data.get("body", []) if e.get("date") != entry["date"]]
-    # Merge with any same-date entry so waist and weight logged separately coexist.
-    for old in data.get("body", []):
-        if old.get("date") == entry["date"]:
-            entry = {**{k: old[k] for k in BODY_FIELDS if k in old}, **entry}
-    body.append(entry)
-    body.sort(key=lambda e: e["date"])
-    if body == data.get("body"):
-        print(f"body: {entry['date']}: no change")
-        return 0
-    data["body"] = body
-    save("measurements.json", data)
-    print(f"body: {entry}")
-    return 0
+def number(value, what: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        raise Bad(f"{what} must be a positive number")
+    return int(value) if float(value).is_integer() else value
 
 
-def log_blood(entry_in) -> int:
-    if not isinstance(entry_in, dict):
-        return fail("blood: entry must be an object")
-    if not DATE.fullmatch(str(entry_in.get("date", ""))):
-        return fail("blood: date must be YYYY-MM-DD")
-    results = entry_in.get("results")
-    if not isinstance(results, list) or not results:
-        return fail("blood: results required")
-
-    clean = []
-    for r in results:
-        if not isinstance(r, dict) or not r.get("name") or not r.get("panel"):
-            return fail("blood: each result needs panel and name")
-        if FORBIDDEN.search(f"{r['panel']} {r['name']}"):
-            return fail(f"blood: refusing to publish {r['panel']}/{r['name']} (CLAUDE.md)")
-        clean.append({k: r[k] for k in RESULT_FIELDS if k in r})
-
-    entry = {"date": entry_in["date"], "results": clean}
-    if isinstance(entry_in.get("fasting"), bool):
-        entry["fasting"] = entry_in["fasting"]
-
-    data = load("measurements.json", {"blood": [], "body": []})
-    blood = [e for e in data.get("blood", []) if e.get("date") != entry["date"]]
-    blood.append(entry)
-    blood.sort(key=lambda e: e["date"])
-    if blood == data.get("blood"):
-        print(f"blood: {entry['date']}: no change")
-        return 0
-    data["blood"] = blood
-    save("measurements.json", data)
-    print(f"blood: {entry['date']}: {len(clean)} results")
-    return 0
-
-
-def log_training(entry_in) -> int:
-    if not isinstance(entry_in, dict):
-        return fail("training: entry must be an object")
-    if not DATE.fullmatch(str(entry_in.get("date", ""))):
-        return fail("training: date must be YYYY-MM-DD")
-    if not isinstance(entry_in.get("type"), str) or not entry_in["type"].strip():
-        return fail("training: type required")
-    if entry_in.get("kind") not in WORKOUT_KINDS:
-        return fail(f"training: kind must be one of {', '.join(WORKOUT_KINDS)}")
-    mins = entry_in.get("min")
-    if not isinstance(mins, (int, float)) or isinstance(mins, bool) or mins <= 0:
-        return fail("training: min must be a positive number")
-    if "start" in entry_in and not TIME.fullmatch(str(entry_in["start"])):
-        return fail("training: start must be HH:MM")
-
-    workout = {"type": entry_in["type"], "kind": entry_in["kind"],
-               "min": round(mins) if float(mins).is_integer() else mins}
-    if "start" in entry_in:
-        workout["start"] = entry_in["start"]
-    workout["source"] = "manual"
+def log_training(e: dict) -> str:
+    day = date_of(e.get("date"))
+    if not str(e.get("type") or "").strip():
+        raise Bad("type required")
+    if e.get("kind") not in WORKOUT_KINDS:
+        raise Bad(f"kind must be one of {', '.join(WORKOUT_KINDS)}")
+    w = {"type": e["type"].strip(), "kind": e["kind"], "min": number(e.get("min"), "min")}
+    if "start" in e:
+        if not TIME.fullmatch(str(e["start"])):
+            raise Bad("start must be HH:MM")
+        w["start"] = e["start"]
+    w["source"] = "manual"
 
     data = load("training.json", {"days": {}})
-    days = data.get("days", {})
-    day = days.get(entry_in["date"], [])
-    if workout in day:
-        print(f"training: {entry_in['date']} {workout['type']}: no change")
-        return 0
-    days[entry_in["date"]] = day + [workout]
+    days = data.setdefault("days", {})
+    if w in days.get(day, []):
+        return f"training {day}: already logged"
+    days[day] = days.get(day, []) + [w]
     data["days"] = dict(sorted(days.items()))
     save("training.json", data)
-    print(f"training: {entry_in['date']} {workout}")
-    return 0
+    return f"training {day}: {w['min']} min {w['type']}"
+
+
+def log_reading(b: dict) -> str:
+    book = {k: b[k] for k in BOOK_FIELDS if k in b}
+    if not book.get("title") or not book.get("author"):
+        raise Bad("title and author required")
+    date_of(book.get("read"))
+    if "rating" in book and book["rating"] not in (1, 2, 3, 4, 5):
+        raise Bad("rating must be 1 to 5")
+
+    data = load("reading.json", {"books": []})
+    books = [x for x in data.get("books", []) if x.get("title") != book["title"]] + [book]
+    data["books"] = sorted(books, key=lambda x: x.get("read", ""), reverse=True)  # newest first
+    save("reading.json", data)
+    return f"reading: {book['title']} ({book['read']})"
+
+
+def log_body(e: dict) -> str:
+    day = date_of(e.get("date"))
+    vals = {k: number(e[k], k) for k in BODY_FIELDS if k in e}
+    if not vals:
+        raise Bad(f"one of {', '.join(BODY_FIELDS)} required")
+
+    data = load("measurements.json", {"blood": [], "body": []})
+    body = data.setdefault("body", [])
+    same = next((x for x in body if x.get("date") == day and not set(x) - {"date", *BODY_FIELDS}), None)
+    if same:
+        same.update(vals)
+    else:
+        body.append({"date": day, **vals})
+    body.sort(key=lambda x: x["date"])
+    save("measurements.json", data)
+    return f"body {day}: {vals}"
 
 
 def main() -> int:
-    p = json.loads(Path(sys.argv[1]).read_text())
-    kind = p.get("kind")
-    if kind == "reading":
-        return log_reading(p.get("book"))
-    if kind == "body":
-        return log_body(p.get("entry"))
-    if kind == "blood":
-        return log_blood(p.get("entry"))
-    if kind == "training":
-        return log_training(p.get("entry"))
-    return fail(f"unknown kind: {kind!r}")
+    p = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    handlers = {"training": (log_training, "entry"), "reading": (log_reading, "book"), "body": (log_body, "entry")}
+    try:
+        if p.get("kind") not in handlers:
+            raise Bad(f"kind must be one of {', '.join(handlers)}")
+        fn, key = handlers[p["kind"]]
+        if not isinstance(p.get(key), dict):
+            raise Bad(f"{key} must be an object")
+        print(fn(p[key]))
+        return 0
+    except Bad as err:
+        print(f"ingest_log: {p.get('kind')}: {err}")
+        return 1
 
 
 if __name__ == "__main__":

@@ -28,20 +28,29 @@ jobs:
           ref: main  # latest main, including earlier health-sync commits
 
       - name: Ingest synced data
-        id: ingest
         if: github.event_name == 'repository_dispatch'
         env:
           PAYLOAD: ${{ toJson(github.event.client_payload) }}
           EVENT: ${{ github.event.action }}
         run: |
           printf '%s' "$PAYLOAD" > /tmp/payload.json
-          if [ "$EVENT" = checkin ]; then
-            python3 scripts/ingest_checkin.py /tmp/payload.json
-          elif [ "$EVENT" = log ]; then
-            python3 scripts/ingest_log.py /tmp/payload.json
-          else
-            python3 scripts/ingest_hae.py /tmp/payload.json
-          fi
+          case "$EVENT" in
+            checkin) python3 scripts/ingest_checkin.py /tmp/payload.json ;;
+            log)     python3 scripts/ingest_log.py /tmp/payload.json ;;
+            *)       python3 scripts/ingest_hae.py /tmp/payload.json ;;
+          esac
+
+      # Infection screens and urinalysis never publish (CLAUDE.md). Runs on every
+      # event, before anything is committed or deployed.
+      - name: Privacy check
+        run: python3 scripts/check_private.py
+
+      - name: Commit synced data
+        id: ingest
+        if: github.event_name == 'repository_dispatch'
+        env:
+          EVENT: ${{ github.event.action }}
+        run: |
           git config user.name "$EVENT"
           git config user.email "$EVENT@users.noreply.github.com"
           git add public/data

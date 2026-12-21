@@ -3,12 +3,11 @@
 //   POST /          Health Auto Export's REST API posts. Keeps the metrics and the
 //                   workouts the dashboard uses and dispatches them (event: health-sync).
 //   POST /checkin   Wind-down, about last night: {"screens": true, "journal": false}.
-//                   Posted by the iPhone Shortcut, or by Muse when Vish texts the
-//                   answers instead. Dispatches event: checkin.
-//   POST /log       Manual entries with no automation: Vish texts Muse (a finished
-//                   book, a lab report, a workout Apple Health never saw), Muse
-//                   formats per CLAUDE.md and posts {"kind": ..., ...} here.
-//                   Dispatches event: log; scripts/ingest_log.py validates.
+//                   Posted by the iPhone Shortcut or by an assistant Vish texts.
+//                   Dispatches event: checkin.
+//   POST /log       Frequent entries with no automatic path: a workout Apple Health
+//                   never saw, a finished book, weight or waist. Dispatches event: log;
+//                   scripts/ingest_log.py validates. Bloodwork and scans are not taken here.
 //
 // GITHUB_TOKEN: fine-grained, vishar0/dash only, Contents: read and write.
 
@@ -32,6 +31,7 @@ export default {
     const body = await request.json().catch(() => ({}));
     if (path === "/checkin") return checkin(body, env, request.cf?.timezone || ZONE);
     if (path === "/log") return manualLog(body, env);
+    if (path !== "/") return new Response("not found\n", { status: 404 });
 
     const received = body?.data?.metrics ?? [];
     const metrics = received
@@ -70,25 +70,17 @@ async function checkin(body, env, zone) {
   return res.ok ? new Response(`saved for the night of ${night}\n`) : res;
 }
 
-// Shape-check only, same split as /checkin: ingest_log.py does the real
-// validation (allowlist fields, never-publish rules) before anything is stored.
-//   {"kind": "reading",  "book":  {...}}
-//   {"kind": "body",     "entry": {"date": "2027-01-10", "waist_cm": 84}}
-//   {"kind": "blood",    "entry": {"date": "2027-03-28", "fasting": true, "results": [...]}}
-//   {"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility",
-//                                  "kind": "mobility", "min": 20}}
+// Shape check only; scripts/ingest_log.py does the real validation.
+//   {"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility", "min": 20}}
+//   {"kind": "reading",  "book":  {"title": ..., "author": ..., "read": "2027-01-12", ...}}
+//   {"kind": "body",     "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84}}
+const LOG_KINDS = { training: "entry", reading: "book", body: "entry" };
+
 async function manualLog(body, env) {
-  if (!["reading", "body", "blood", "training"].includes(body.kind)) {
-    return new Response("expected kind: reading, body, blood, or training\n", { status: 400 });
-  }
-  const payload = body.kind === "reading"
-    ? { kind: body.kind, book: body.book }
-    : { kind: body.kind, entry: body.entry };
-  if (!payload.book && !payload.entry) {
-    return new Response("missing book/entry\n", { status: 400 });
-  }
-  console.log("log:", body.kind);
-  const res = await dispatch(env, "log", payload);
+  const key = LOG_KINDS[body.kind];
+  if (!key) return new Response(`expected kind: ${Object.keys(LOG_KINDS).join(", ")}\n`, { status: 400 });
+  if (!body[key] || typeof body[key] !== "object") return new Response(`missing ${key}\n`, { status: 400 });
+  const res = await dispatch(env, "log", { kind: body.kind, [key]: body[key] });
   return res.ok ? new Response(`logged ${body.kind}\n`) : res;
 }
 
