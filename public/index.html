@@ -157,7 +157,6 @@
   .results .r b { font-weight: 500; text-align: right; }
   .results .r.flag span:first-child, .results .r.flag b, .results .r.flag .rng:nth-of-type(3) { color: var(--text); font-weight: 600; }
   .results .rng { font-size: 12px; }
-  .body-comp { margin-top: 14px; }
   .tip {
     position: fixed; pointer-events: none; background: var(--text); color: var(--bg);
     font-size: 12px; padding: 4px 8px; border-radius: 4px; white-space: nowrap; display: none;
@@ -208,7 +207,7 @@ const GOALS = [
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
   { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
-  { kind: "measurements", name: "measurements", title: "", file: "data/measurements.json" },
+  { kind: "bloodwork", name: "bloodwork", title: "", file: "data/measurements.json" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -730,7 +729,7 @@ function cappedList(list, items, empty, archive, archiveLabel, CAP = 5) {
   if (more) more.onclick = () => { for (const li of list.querySelectorAll(".more")) li.hidden = false; more.remove(); };
 }
 
-// ---- measurements card (bloodwork + body composition, logged by message) ---
+// ---- bloodwork card (lab reports logged by message; see CLAUDE.md) ---------
 // Headline markers use standard clinical bands, not the lab's printed ranges
 // (labs differ; some print loose ranges, e.g. LDL 75-170). Everything else is
 // flagged against the range printed on the report.
@@ -747,7 +746,7 @@ const rangeText = r => r.lo != null && r.hi != null ? `${r.lo}–${r.hi}` : r.lo
 const fmtDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }); };
 const toDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 
-async function renderMeasurements(goal) {
+async function renderBloodwork(goal) {
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
   const tests = [...(data.blood || [])].sort((a, b) => b.date.localeCompare(a.date));
   const latest = tests[0], prev = tests[1];
@@ -776,8 +775,7 @@ async function renderMeasurements(goal) {
       ${prev ? `<div class="row">${fmtDate(prev.date)}</div>${BLOOD_HEADLINE.map(h => cell(prev, h, false)).join("")}` : ""}
     </div>` : `<div class="note">No blood tests yet.</div>`}
     <div class="summary" style="margin-top:20px"></div>
-    <div class="all-results"></div>
-    <div class="summary body-comp"></div>`;
+    <div class="all-results"></div>`;
 
   const summary = el.querySelector(".summary"), all = el.querySelector(".all-results");
   if (latest) {
@@ -795,9 +793,6 @@ async function renderMeasurements(goal) {
     all.append(btn, table);
     all.insertAdjacentHTML("afterbegin", f.length ? `<div class="flags">Outside range on ${fmtDate(latest.date)}: ${f.join(" · ")}</div>` : "");
   }
-  const body = data.body || [];
-  el.querySelector(".body-comp").innerHTML = body.length ? "" :
-    "Body composition: no readings yet (waist monthly, DEXA every 6–12 months).";
 
   // Shared period buttons: which tests fall in the period; never empty, always points at the latest.
   const show = r => {
@@ -928,7 +923,7 @@ async function renderPosts(goal) {
 async function render(goal) {
   if (goal.kind === "posts") return renderPosts(goal);
   if (goal.kind === "books") return renderBooks(goal);
-  if (goal.kind === "measurements") return renderMeasurements(goal);
+  if (goal.kind === "bloodwork") return renderBloodwork(goal);
   const data = await (await fetch(goal.file, { cache: "no-store" })).json();
   const k = KINDS[goal.kind](goal, data);
 
