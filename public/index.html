@@ -536,7 +536,7 @@ const KINDS = {
       const MX = 92, DX = 22, SX = 280, BW = 18, BG = 5, CX = 450, CW = 170;
       const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
         "aria-label": "one row per week: mobility days, strength sessions, cardio minutes" });
-      text(svg, MX - 6, 12, `mobility · ${T.mobility} min/day`, { fill: "var(--text)" });
+      text(svg, MX - 6, 12, `mobility · daily ${T.mobility}+ min`, { fill: "var(--text)" });
       text(svg, SX, 12, `strength · ${T.strength}×/week`, { fill: "var(--text)" });
       text(svg, CX, 12, `cardio · ${T.cardio} min/week`, { fill: "var(--text)" });
       "MTWTFSS".split("").forEach((c, i) => text(svg, MX + i * DX, 28, c, { "text-anchor": "middle", "font-size": 10, fill: "var(--faint)" }));
@@ -614,7 +614,7 @@ const KINDS = {
     return {
       cols: 3,
       nums: `
-        <div></div><div class="head main">Mobility · ${T.mobility} min/day</div>
+        <div></div><div class="head main">Mobility · daily ${T.mobility}+ min</div>
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
         <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">avg ${num(ytd.mmin / ytd.days)} min/day</div></div>
@@ -642,7 +642,7 @@ const KINDS = {
             cell(num(x.cardio / wks), "min/week");
         };
         return `<div class="nums" style="--cols:3">` +
-          `<div></div><div class="head">mobility · days at ${T.mobility}+</div><div class="head">strength</div><div class="head">cardio</div>` +
+          `<div></div><div class="head">mobility · days at ${T.mobility}+ min</div><div class="head">strength</div><div class="head">cardio</div>` +
           row(r.label + soFar, r.start, r.end) + (r.prev ? row(`Last ${r.name}`, ...r.prev) : "") + `</div>`;
       },
       view: r => r.kind === "grid" ? strips(r) : tracker(r),
