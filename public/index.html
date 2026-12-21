@@ -1033,6 +1033,23 @@ const roundTo = (v, dp = 1) => Math.round(v * 10 ** dp) / 10 ** dp;
 const weekOf = d => addDays(d, -((d.getDay() + 6) % 7));   // Monday of that week
 const shortDate = s => fmtDate(s).replace(/, \d{4}$/, "");
 
+// Every DEXA number, grouped like a report: [path in the entry, label, unit, factor, decimals].
+// A row appears once any scan has it. Masses are stored in kg and shown in lb.
+const LB = 2.20462;
+const DEXA_ROWS = [
+  ["Whole body", [["body_fat_pct", "Body fat", "%"], ["fat_kg", "Fat mass", "lb", LB], ["lean_kg", "Lean mass", "lb", LB],
+    ["bmc_kg", "Bone mass", "lb", LB]]],
+  ["Fat distribution", [["visceral_fat_g", "Visceral fat", "lb", 1 / 453.592, 2], ["android_gynoid_ratio", "Android/gynoid ratio", "", 1, 2],
+    ["regions.android.fat_kg", "Android (belly) fat", "lb", LB], ["regions.gynoid.fat_kg", "Gynoid (hip) fat", "lb", LB]]],
+  ["Regions", ["trunk", "arms", "legs", "left_arm", "right_arm", "left_leg", "right_leg"].flatMap(r => {
+    const name = r.replace("_", " ").replace(/^./, c => c.toUpperCase());
+    return [[`regions.${r}.fat_kg`, `${name} fat`, "lb", LB], [`regions.${r}.lean_kg`, `${name} lean`, "lb", LB]];
+  })],
+  ["Muscle", [["almi", "ALMI", "kg/m²", 1, 2], ["almi_pctile", "ALMI percentile", "", 1, 0], ["ffmi", "FFMI", "kg/m²", 1, 2]]],
+  ["Bone", [["bmd_g_cm2", "Bone density", "g/cm²", 1, 3], ["bone_t", "T-score", "", 1, 1], ["bone_z", "Z-score", "", 1, 1]]],
+];
+const pathGet = (o, path) => path.split(".").reduce((x, k) => x?.[k], o);
+
 // 7-day average ending on each day that has a reading.
 function weekAverages(points) {
   return points.map((p, i) => {
@@ -1113,7 +1130,8 @@ async function renderBodyComp(goal) {
     <div class="chart weight" style="margin-top:16px"></div>
     <div class="foot" style="margin-top:6px"><div class="legend"><span><i class="dot" style="background:var(--some)"></i>weigh-in</span><span><i style="background:var(--met);height:2px;vertical-align:3px"></i>7-day average</span></div></div>`
     : `<div class="note">Nothing logged yet.</div>`}
-    <div class="summary"></div>`;
+    <div class="summary"></div>
+    <div class="all-results"></div>`;
 
   el.querySelectorAll(".nums .trend").forEach(d => {
     const c = BODY_COLS[+d.dataset.i];
@@ -1121,6 +1139,39 @@ async function renderBodyComp(goal) {
     const s = c.avg ? weightAvg.filter((p, i, a) => i === a.length - 1 || iso(weekOf(toDate(a[i + 1].date))) !== iso(weekOf(toDate(p.date)))) : series(c);
     if (s.length) d.append(trendChart(s, null, c.unit, { dir: c.dir }));
   });
+
+  // All DEXA numbers, like bloodwork's full list: latest scan, previous scan, click a row for its trend.
+  if (dexa.length) {
+    const last = dexa.at(-1), prevScan = dexa.at(-2), all = el.querySelector(".all-results");
+    const val = (e, [path, , , f = 1, dp = 1]) => { const v = pathGet(e, path); return typeof v === "number" ? roundTo(v * f, dp) : null; };
+    const btn = document.createElement("button"); btn.className = "linkish"; btn.textContent = "Show all results";
+    const table = document.createElement("div"); table.className = "results"; table.hidden = true;
+    const rows = new Map();
+    table.innerHTML = DEXA_ROWS.map(([panel, defs]) => {
+      const shown = defs.filter(d => dexa.some(e => val(e, d) != null));
+      return shown.length ? `<div class="panel">${panel}</div>` + shown.map(d => {
+        rows.set(d[0], d);
+        const v = val(last, d), pv = prevScan ? val(prevScan, d) : null;
+        return `<div class="r${v == null ? " old" : ""}" data-path="${d[0]}" role="button" tabindex="0" title="Show trend"><span>${d[1]}</span>` +
+          `<b>${v ?? "–"}</b><span>${d[2]}</span><span class="rng"></span><span class="rng">${pv != null ? "prev " + pv : ""}</span></div>`;
+      }).join("") : "";
+    }).join("");
+    table.querySelectorAll(".r").forEach(row => {
+      const toggle = () => {
+        if (row.nextElementSibling?.classList.contains("rchart")) { row.nextElementSibling.remove(); row.classList.remove("open"); return; }
+        const d = rows.get(row.dataset.path);
+        const pts = dexa.flatMap(e => { const v = val(e, d); return v == null ? [] : [{ date: e.date, value: v }]; });
+        const box = document.createElement("div"); box.className = "rchart";
+        box.append(trendChart(pts, null, d[2], { w: 320, h: 84, dates: true }));
+        row.after(box); row.classList.add("open");
+      };
+      row.onclick = toggle;
+      row.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+    });
+    btn.onclick = () => { table.hidden = !table.hidden; btn.textContent = table.hidden ? "Show all results" : "Hide results"; };
+    all.style.marginTop = "8px";
+    all.append(btn, table);
+  }
 
   const chart = el.querySelector(".chart.weight"), summary = el.querySelector(".summary");
   const show = r => {
