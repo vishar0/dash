@@ -7,13 +7,26 @@ A personal 2027 goals dashboard: one static page, `public/index.html`, deployed 
 - **Claude Code sessions on this repo** change code, docs and data, and commit and push.
 - **Muse** (the assistant Vish texts) only posts data to the Worker: `/checkin` for wind-down, `/log` for the entries below. It never edits, commits or pushes anything in this repo, code or data. If something needs a code change, it tells Vish instead.
 
-## Logging by text (Worker `/log`)
+## Logging by text (Worker `/log` and `/checkin`)
 
-`/log` takes frequent entries that have no automatic path. Each is a `POST` to `https://dash-health-sync.vishar0.workers.dev/log` with the `x-dash-secret` header; the deploy workflow then runs `scripts/ingest_log.py`, which validates the entry and drops unknown fields.
+Frequent entries with no automatic path go to the Worker: a `POST` to `https://dash-health-sync.vishar0.workers.dev/log` (or `/checkin`) with the `x-dash-secret` header. The Worker checks the entry and answers at once: a 400 with the reason if something is wrong (tell Vish), or `accepted`. About a minute later the deploy workflow applies it, commits it with a message saying what changed, and redeploys.
 
-- **Workout Apple Health never saw** (no Watch, or an app without Health sync such as Bodyweight Warrior), for example "20 min mobility today": `{"kind": "training", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility", "min": 20}}`. `kind` is strength, cardio, mobility or other; add `"start": "HH:MM"` only if he gives a time. Don't log a session the Watch already recorded. The script stores it with `"source": "manual"`, which Health syncs keep.
-- **Finished book**: `{"kind": "reading", "book": {...}}`, fields as in "Logging a finished book" below.
-- **Weight, waist or body fat %** (tape, or a scale's reading): `{"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0, "body_fat_pct": 21.5}}`, any of the three.
+Every entry has a key, and an action that says what to do with it:
+
+| What | Key | Actions |
+|---|---|---|
+| Workout Apple Health never saw | date + kind | `add` (default) appends a session; `set` replaces that day's texted sessions of that kind with this one; `delete` removes them |
+| Finished book | title | `set` (default) adds it or replaces the book with that title; `delete` removes it |
+| Weight, waist, body fat % | date + measurement | `set` (default) writes the given values and keeps the others; `delete` clears the listed ones (all if none listed) |
+| Wind-down (`/checkin`) | night | answering again overwrites; `{"night": ..., "action": "delete"}` clears the night |
+
+Payloads:
+
+- **Workout** (no Watch, or an app without Health sync such as Bodyweight Warrior): `{"kind": "training", "action": "add", "entry": {"date": "2026-12-21", "type": "Mobility", "kind": "mobility", "min": 20}}`. `kind` is strength, cardio, mobility or other; add `"start": "HH:MM"` only if he gives a time. "Another 20 min of mobility" is `add`; "today's mobility was 30 min total" is `set`; "remove today's mobility" is `delete` with `{"date", "kind"}`. Don't log a session the Watch already recorded.
+- **Book**: `{"kind": "reading", "book": {...}}`, fields as in "Logging a finished book" below. Delete: `{"kind": "reading", "action": "delete", "book": {"title": ...}}`.
+- **Body**: `{"kind": "body", "entry": {"date": "2027-01-10", "weight_kg": 58.1, "waist_cm": 84.0, "body_fat_pct": 21.5}}`, any of the three. Delete: `{"kind": "body", "action": "delete", "entry": {"date": ..., "fields": ["waist_cm"]}}`.
+
+Only texted entries can be changed this way. Data from Apple Health (meditation, nutrition, sleep, Watch workouts) is fixed at the source: edit it in the Health app and the next sync replaces the day. After logging, wait a minute, read the published file (for example `https://vishar0.github.io/dash/data/training.json`) and tell Vish what the day now shows, such as "mobility today: 40 min (20 + 20)".
 
 Bloodwork and scans (DEXA) are rare and need care, so `/log` doesn't take them: they go through a Claude Code session, as below.
 

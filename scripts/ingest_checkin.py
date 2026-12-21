@@ -10,7 +10,7 @@ winddown.json:
 
 `night` is the evening the answers are about. Answering again for the same
 night replaces the earlier answers; a missing (null) answer leaves the stored
-one alone.
+one alone. {"night": ..., "action": "delete"} clears that night.
 
 Usage (the deploy workflow runs this):
   python3 scripts/ingest_checkin.py payload.json
@@ -33,17 +33,22 @@ def main() -> int:
         print(f"bad night: {night!r}")
         return 1
     data = json.loads(OUT.read_text()) if OUT.exists() else {"days": {}}
+    if p.get("action") == "delete":
+        data["days"].pop(night, None)
+        OUT.write_text(json.dumps(data, indent=1) + "\n")
+        print(f"wind-down {night} delete: cleared")
+        return 0
     entry = dict(data["days"].get(night, {}))
     for key in ("screens", "journal"):
         if isinstance(p.get(key), bool):
             entry[key] = p[key]
     if data["days"].get(night) == entry:
-        print(f"{night}: no change")
+        print(f"wind-down {night}: no change")
         return 0
     data["days"][night] = entry
     data["days"] = dict(sorted(data["days"].items()))
     OUT.write_text(json.dumps(data, indent=1) + "\n")
-    print(f"{night}: {entry}")
+    print(f"wind-down {night} set: screens {entry.get('screens')}, journal {entry.get('journal')}")
     return 0
 
 
