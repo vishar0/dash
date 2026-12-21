@@ -156,6 +156,7 @@
   svg.trend { display: block; overflow: visible; }
   svg.trend text { font-size: 11px; fill: var(--muted); font-variant-numeric: tabular-nums; }
   svg.trend text.v { fill: var(--text); font-weight: 600; }
+  svg.trend text.dir { fill: var(--met); font-size: 13px; font-weight: 600; }
   .flags { font-size: 13px; color: var(--text); margin: 8px 0; }
   .flags b { font-weight: 600; }
   button.linkish { font: inherit; font-size: 13px; color: var(--muted); background: none; border: none; padding: 0; cursor: pointer; }
@@ -770,7 +771,7 @@ const fmtDate = s => { const [y, m, d] = s.split("-").map(Number); return new Da
 const toDate = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 
 // Small trend chart over test dates: dots joined by a line, the target zone shaded, latest value labeled.
-function trendChart(points, zone, unit, { w = 96, h = 44, dates = false } = {}) {
+function trendChart(points, zone, unit, { w = 96, h = 44, dates = false, dir = null } = {}) {
   const NS = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("class", "trend"); svg.setAttribute("width", w); svg.setAttribute("height", h);
@@ -782,7 +783,7 @@ function trendChart(points, zone, unit, { w = 96, h = 44, dates = false } = {}) 
   const vals = pts.map(p => p.value).concat([zlo, zhi].filter(v => v != null));
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.2; lo -= pad; hi += pad;
-  const T = 6, B = dates ? 16 : 4, L = 6, R = 40, PW = w - L - R, PH = h - T - B;
+  const T = 6, B = dates ? 16 : 4, L = dir ? 16 : 6, R = 40, PW = w - L - R, PH = h - T - B;
   const y = v => T + PH - ((v - lo) / (hi - lo)) * PH;
   const t0 = toDate(pts[0].date), t1 = toDate(pts.at(-1).date);
   const x = p => pts.length < 2 ? L + PW / 2 : L + ((toDate(p.date) - t0) / (t1 - t0)) * PW;
@@ -799,6 +800,10 @@ function trendChart(points, zone, unit, { w = 96, h = 44, dates = false } = {}) 
       fill: inZone(p.value) ? "var(--met)" : "var(--warn)" });
     hover(add("circle", { cx: x(p), cy: y(p.value), r: 10, fill: "transparent" }), `${fmtDate(p.date)}: ${p.value} ${unit}`);
   });
+  if (dir) {   // which way is better: an arrow on the left edge, at the better end
+    const a = add("text", { class: "dir", x: 6, y: dir === "lower" ? T + PH : T + 9, "text-anchor": "middle" }, dir === "lower" ? "↓" : "↑");
+    hover(a, `${dir} is better`);
+  }
   const lp = pts.at(-1);
   add("text", { class: "v", x: x(lp) + 8, y: y(lp.value) + 4 }, lp.value);
   if (dates) add("text", { x: L, y: h - 2 }, pts.length > 1 ? fmtDate(pts[0].date).replace(/, \d{4}$/, "") : "");
@@ -844,7 +849,7 @@ async function renderBloodwork(goal) {
   const history = name => tests.flatMap(t => { const r = find(t, name); return r ? [{ date: t.date, value: r.value, unit: r.unit }] : []; });
   el.querySelectorAll(".nums .trend").forEach(d => {
     const h = BLOOD_HEADLINE[+d.dataset.i], pts = history(h.name);
-    if (pts.length) d.append(trendChart(pts, h.zone, pts[0].unit));
+    if (pts.length) d.append(trendChart(pts, h.zone, pts[0].unit, { dir: h.dir }));
   });
   if (latest) {
     const f = flagged(latest);
@@ -871,7 +876,8 @@ async function renderBloodwork(goal) {
         if (open) { row.nextElementSibling.remove(); row.classList.remove("open"); return; }
         const r = rows.get(row.dataset.name).r, pts = history(r.name);
         const box = document.createElement("div"); box.className = "rchart";
-        box.append(trendChart(pts, r.lo == null && r.hi == null ? null : [r.lo, r.hi], r.unit, { w: 320, h: 84, dates: true }));
+        const hd = BLOOD_HEADLINE.find(h => h.name === r.name);
+        box.append(trendChart(pts, r.lo == null && r.hi == null ? null : [r.lo, r.hi], r.unit, { w: 320, h: 84, dates: true, dir: hd?.dir }));
         row.after(box); row.classList.add("open");
       };
       row.onclick = toggle;
