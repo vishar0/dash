@@ -172,6 +172,7 @@
   .results .r:hover span:first-child { color: var(--text); }
   .results .r span:first-child::before { content: "▸ "; color: var(--faint); font-size: 10px; }
   .results .r.open span:first-child::before { content: "▾ "; }
+  .results .r.old span, .results .r.old b { color: var(--faint); }
   .results .rchart { padding: 8px 0 12px 14px; border-bottom: 1px solid var(--line); }
   .results .rng { font-size: 12px; }
   .tip {
@@ -850,17 +851,25 @@ async function renderBloodwork(goal) {
     const btn = document.createElement("button"); btn.className = "linkish";
     btn.textContent = "Show all results";
     const table = document.createElement("div"); table.className = "results"; table.hidden = true;
-    const panels = [...new Set(latest.results.map(r => r.panel))];
-    table.innerHTML = panels.map(p => `<div class="panel">${p}</div>` + latest.results.filter(r => r.panel === p).map(r => {
-      const pr = find(prev, r.name);
-      return `<div class="r${outOfRange(r) ? " flag" : ""}" data-name="${r.name}" role="button" tabindex="0" title="Show trend"><span>${r.name}</span><b>${r.value}</b><span>${r.unit}</span>` +
-        `<span class="rng">${rangeText(r)}</span><span class="rng">${pr ? "prev " + pr.value : ""}</span></div>`;
+    // Every test ever done, newest reading first; a test missing from the latest report stays, grayed, with its last date.
+    const rows = new Map();
+    for (const t of tests) for (const r of t.results) {
+      const e = rows.get(r.name);
+      if (!e) rows.set(r.name, { r, date: t.date });
+      else if (e.prev == null) e.prev = r.value;
+    }
+    const panels = [...new Set([...tests].reverse().flatMap(t => t.results.map(r => r.panel)))];   // oldest report's order, new panels at the end
+    table.innerHTML = panels.map(p => `<div class="panel">${p}</div>` + [...rows.values()].filter(e => e.r.panel === p).map(({ r, date, prev: pv }) => {
+      const old = date !== latest.date;
+      const note = old ? `not in latest · ${fmtDate(date)}` : pv != null ? `prev ${pv}` : "";
+      return `<div class="r${old ? " old" : outOfRange(r) ? " flag" : ""}" data-name="${r.name}" role="button" tabindex="0" title="Show trend"><span>${r.name}</span><b>${r.value}</b><span>${r.unit}</span>` +
+        `<span class="rng">${rangeText(r)}</span><span class="rng">${note}</span></div>`;
     }).join("")).join("");
     table.querySelectorAll(".r").forEach(row => {
       const toggle = () => {
         const open = row.nextElementSibling?.classList.contains("rchart");
         if (open) { row.nextElementSibling.remove(); row.classList.remove("open"); return; }
-        const r = find(latest, row.dataset.name), pts = history(r.name);
+        const r = rows.get(row.dataset.name).r, pts = history(r.name);
         const box = document.createElement("div"); box.className = "rchart";
         box.append(trendChart(pts, r.lo == null && r.hi == null ? null : [r.lo, r.hi], r.unit, { w: 320, h: 84, dates: true }));
         row.after(box); row.classList.add("open");
