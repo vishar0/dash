@@ -98,7 +98,8 @@
 
   /* range buttons */
   .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 16px 0 0; padding: 6px 0 8px; }
-  .goal { scroll-margin-top: 56px; }
+  .goal { scroll-margin-top: 112px; }   /* clears the sticky bar, which holds the menu row on narrow screens */
+  @media (min-width: 1080px) { .goal { scroll-margin-top: 56px; } }
   /* Jump to a card: a column left of the page when there's room, else a row under the periods. */
   #jump { display: flex; gap: 2px 12px; overflow-x: auto; margin-top: 8px; font-size: 12px; scrollbar-width: none; }
   #jump a { color: var(--muted); text-decoration: none; white-space: nowrap; padding: 2px 0; }
@@ -1395,14 +1396,14 @@ function jumpMenu() {
   let picked = null;
   // Opening a card from the menu folds the others, so it's the one card open (remembered
   // like any fold; "Expand all" brings the rest back).
-  const open = el => {
+  const open = (el, smooth = true) => {
     picked = el; mark();
     for (const c of cards) {
       c.classList.toggle("collapsed", c !== el);
       c !== el ? folded.add(c.dataset.name) : folded.delete(c.dataset.name);
     }
     saveFolds(); updateFoldAll();
-    el.scrollIntoView({ behavior: "smooth" });
+    el.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
     history.replaceState(null, "", "#" + el.id);
   };
   const links = cards.map(el => {
@@ -1422,7 +1423,7 @@ function jumpMenu() {
   addEventListener("scroll", mark, { passive: true }); mark();
   for (const ev of ["wheel", "touchmove", "keydown"]) addEventListener(ev, () => { picked = null; }, { passive: true });
   const start = location.hash ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
-  if (start?.classList.contains("goal")) open(start);
+  if (start?.classList.contains("goal")) open(start, false);   // on load: jump, a smooth scroll gets cancelled
 }
 </script>
 </body>
