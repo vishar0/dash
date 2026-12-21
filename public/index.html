@@ -67,10 +67,9 @@
     display: flex; align-items: baseline; gap: 10px; }
   .goal h2::before { content: "▾"; color: var(--muted); font-size: 14px; width: 12px; }
   .goal.collapsed h2::before { content: "▸"; }
-  .goal h2 .brief { display: none; color: var(--muted); font-size: 13px; font-weight: 400; }
+  .goal h2 .brief { color: var(--muted); font-size: 13px; font-weight: 400; }
   .goal.collapsed { padding-bottom: 16px; }
   .goal.collapsed h2 { margin-bottom: 0; }
-  .goal.collapsed h2 .brief { display: inline; }
   .goal.collapsed .body { display: none; }
   header { position: relative; }
   header .all { position: absolute; right: 0; bottom: 0; display: flex; gap: 4px; }
@@ -659,8 +658,8 @@ const KINDS = {
                    <span><i style="background:var(--some)"></i>some</span>`,
       foot: "",
       // Folded card: the period in the goals' units, short.
-      brief: (r, soFar) => { const x = tally(r.start, r.end), wks = x.days / 7 || 1;
-        return `${r.label}${soFar}: mobility ${x.mob} of ${x.days} days · ` + (r.end - r.start < 7 * 864e5
+      brief: r => { const x = tally(r.start, r.end), wks = x.days / 7 || 1;
+        return `mobility ${x.mob} of ${x.days} days · ` + (r.end - r.start < 7 * 864e5
           ? `strength ${x.strength} of ${T.strength} · cardio ${num(x.cardio)} of ${T.cardio} min`
           : `strength ${(x.strength / wks).toFixed(1)}/week · cardio ${num(x.cardio / wks)} min/week`); },
     };
@@ -828,8 +827,9 @@ function yearGrid(k, start, end) {
 const FOLD_KEY = "dash-collapsed";
 const folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"));
 const saveFolds = () => localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
-// The one line a folded card shows. Cards with a period set it on every period change
-// (setBrief); bloodwork and body comp pass a fixed line (their latest results).
+// The line beside a card's title, open or folded. Cards with a period set it on every
+// period change (setBrief), without naming the period: the selected button does that.
+// Bloodwork and body comp pass a fixed line (their latest results).
 function setBrief(el, html) {
   el.dataset.brief = html.replace(/<[^>]+>/g, "");
   const span = el.querySelector("h2 .brief"); if (span) span.textContent = el.dataset.brief;
@@ -1080,7 +1080,7 @@ async function renderBooks(goal) {
   const line = (start, end) => { const n = between(start, end).length; return `<b>${n}</b> ${plural(n)} finished`; };
   const show = r => {
     const soFar = r.end > today ? " so far" : "";
-    setBrief(el, `${r.label}${soFar}: ${line(r.start, r.end)}`);
+    setBrief(el, line(r.start, r.end));
     summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
     cappedList(list, between(r.start, r.end).map(b => ({ date: b.date,
@@ -1155,7 +1155,7 @@ async function renderPosts(goal) {
       strip.appendChild(c);
     }
     const soFar = r.end > today ? " so far" : "";
-    setBrief(el, `${r.label}${soFar}: ${line(r.start, r.end)}`);
+    setBrief(el, line(r.start, r.end));
     summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
     cappedList(list, postsIn(r.start, r.end).map(p => ({ date: p.date, html: `<a href="${p.url}">${p.title}</a>` })),
@@ -1362,7 +1362,7 @@ async function render(goal) {
   const view = el.querySelector(".view"), summary = el.querySelector(".summary");
   const show = r => {
     const soFar = r.end > today ? " so far" : "";
-    setBrief(el, k.brief ? k.brief(r, soFar) : `${r.label}${soFar}: ${k.line(r.start, r.end)}`);
+    setBrief(el, k.brief ? k.brief(r) : k.line(r.start, r.end));
     summary.innerHTML = k.summary ? k.summary(r, soFar) : `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${k.line(...r.prev)}</div>` : "");
     el.querySelector(".legend").innerHTML = r.kind === "grid" && k.gridLegend ? k.gridLegend : k.legend;
