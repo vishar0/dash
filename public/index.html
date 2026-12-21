@@ -12,6 +12,7 @@
     --muted: #666666;
     --faint: #9c9c9c;
     --line: #e6e6e6;
+    --rule: #c8c8c8;   /* between cards: a step darker than chart tracks */
     --none: #efefef;
     --some: #a3b4c8;
     --met: #1b64be;
@@ -29,6 +30,7 @@
       --muted: #9c9c9c;
       --faint: #666666;
       --line: #2c2c2c;
+      --rule: #4a4a4a;
       --none: #2c2c2c;
       --some: #45536a;
       --met: #519ced;
@@ -45,6 +47,7 @@
     --muted: #9c9c9c;
     --faint: #666666;
     --line: #2c2c2c;
+    --rule: #4a4a4a;
     --none: #2c2c2c;
     --some: #45536a;
     --met: #519ced;
@@ -61,14 +64,14 @@
   main { max-width: 760px; margin: 0 auto; padding: 48px 20px 80px; }
   header h1 { font-size: 20px; font-weight: 600; margin: 0; }
   header .sub { color: var(--muted); font-size: 14px; margin: 2px 0 0; }
-  .goal { border-top: 1px solid var(--line); padding: 16px 0 28px; }
+  .goal { border-top: 1px solid var(--rule); padding: 22px 0 32px; }
   #goals { margin-top: 8px; }
   .goal h2 { font-size: 16px; font-weight: 600; margin: 0 0 16px; cursor: pointer; user-select: none;
     display: flex; align-items: baseline; gap: 10px; }
   .goal h2::before { content: "▾"; color: var(--muted); font-size: 14px; width: 12px; }
   .goal.collapsed h2::before { content: "▸"; }
   .goal h2 .brief { color: var(--muted); font-size: 13px; font-weight: 400; }
-  .goal.collapsed { padding-bottom: 16px; }
+  .goal.collapsed { padding-bottom: 22px; }
   .goal.collapsed h2 { margin-bottom: 0; }
   .goal.collapsed .body { display: none; }
   header { position: relative; }
