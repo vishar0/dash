@@ -98,8 +98,6 @@
 
   /* range buttons */
   .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 16px 0 0; padding: 6px 0 8px; }
-  .goal { scroll-margin-top: 112px; }   /* clears the sticky bar, which holds the menu row on narrow screens */
-  @media (min-width: 1080px) { .goal { scroll-margin-top: 56px; } }
   /* Jump to a card: a column left of the page when there's room, else a row under the periods. */
   #jump { display: flex; gap: 2px 12px; overflow-x: auto; margin-top: 8px; font-size: 12px; scrollbar-width: none; }
   #jump a { color: var(--muted); text-decoration: none; white-space: nowrap; padding: 2px 0; }
@@ -1403,7 +1401,10 @@ function jumpMenu() {
       c !== el ? folded.add(c.dataset.name) : folded.delete(c.dataset.name);
     }
     saveFolds(); updateFoldAll();
-    el.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
+    // Land the title just under the sticky bar, measured now: its height changes with the
+    // screen width (the menu row on phones, buttons wrapping).
+    const bar = document.querySelector(".controls").getBoundingClientRect().height;
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY - bar - 12, behavior: smooth ? "smooth" : "auto" });
     history.replaceState(null, "", "#" + el.id);
   };
   const links = cards.map(el => {
