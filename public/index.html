@@ -635,9 +635,16 @@ const KINDS = {
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">avg ${num(wk.mmin / wk.days)} min/day · last week ${lw.mob} of 7</div></div>
         <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
         <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
-      line: (start, end) => { const x = tally(start, end);
-        return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio` +
-          ` · ${(x.all / 60).toFixed(1)} h trained in all`; },
+      // Each goal in its own unit. A week: mobility avg min/day, strength sessions, cardio
+      // minutes, against the targets. Longer periods: per-week averages, totals in small print.
+      line: (start, end) => {
+        const x = tally(start, end), mob = `mobility <b>${x.mob}</b> of ${x.days} days at ${T.mobility}+ · avg <b>${num(x.days ? x.mmin / x.days : 0)}</b> min/day`;
+        if (end - start < 7 * 864e5)
+          return `${mob} · strength <b>${x.strength}</b> of ${T.strength} sessions · cardio <b>${num(x.cardio)}</b> of ${T.cardio} min`;
+        const wks = x.days / 7;
+        return `${mob} · strength avg <b>${wks ? (x.strength / wks).toFixed(1) : 0}</b> sessions/week · cardio avg <b>${num(wks ? x.cardio / wks : 0)}</b> min/week` +
+          ` <span style="color:var(--muted)">· in all ${x.strength} sessions, ${num(x.cardio)} min cardio, ${(x.all / 60).toFixed(1)} h trained</span>`;
+      },
       view: r => r.kind === "grid" ? strips(r) : tracker(r),
       legend: `<span><i style="background:var(--met)"></i>goal met</span>
                <span><i style="background:var(--some)"></i>some, under goal</span>`,
@@ -1370,9 +1377,9 @@ function jumpMenu() {
     nav.appendChild(a); return a;
   });
   const mark = () => {
-    // The current card is the last one whose top has passed just under the sticky bar.
+    // The current card is the last one whose top is in the upper third of the window.
     let i = 0;
-    cards.forEach((el, j) => { if (el.getBoundingClientRect().top < 120) i = j; });
+    cards.forEach((el, j) => { if (el.getBoundingClientRect().top < innerHeight / 3) i = j; });
     if (innerHeight + scrollY >= document.body.scrollHeight - 2) i = cards.length - 1;
     links.forEach((a, j) => a.setAttribute("aria-current", j === i));
   };
