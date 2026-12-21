@@ -324,18 +324,19 @@ const KINDS = {
         const tipText = k ? `${fmtDay(d)} · ${num(k)} kcal · P ${num(x.protein || 0)} g · C ${num(x.carbs || 0)} g · F ${num(x.fat || 0)} g · fiber ${num(x.fiber || 0)} g · sat fat ${num(x.satfat || 0)} g`
           + (k < gate ? " · not counted" : "") : `${fmtDay(d)} · not logged`;
         if (!k) return { total: 0, segs: [], tip: tipText };
-        if (k < gate) return { total: k, segs: [{ v: k, color: "var(--some)" }], tip: tipText };
         // Split the day's calories by each macro's share of macro calories.
+        // Under the logging threshold the split is faded: shown, but not counted.
+        const faded = k < gate ? 0.35 : 1;
         const parts = [(x.protein || 0) * 4, (x.carbs || 0) * 4, (x.fat || 0) * 9], sum = parts[0] + parts[1] + parts[2];
-        const segs = sum ? parts.map((p, i) => ({ v: k * p / sum, color: ["var(--protein)", "var(--carbs)", "var(--fat)"][i] }))
-          : [{ v: k, color: "var(--met)" }];
+        const segs = sum ? parts.map((p, i) => ({ v: k * p / sum, color: ["var(--protein)", "var(--carbs)", "var(--fat)"][i], opacity: faded }))
+          : [{ v: k, color: faded < 1 ? "var(--some)" : "var(--met)" }];
         return { total: k, segs, tip: tipText };
       },
       cell: d => isLogged(d) ? "met" : (day(d).kcal || 0) > 0 ? "some" : "",
       legend: `<span><i style="background:var(--protein)"></i>protein</span>
                <span><i style="background:var(--carbs)"></i>carbs</span>
                <span><i style="background:var(--fat)"></i>fat</span>
-               <span><i style="background:var(--some)"></i>under ${num(gate)} kcal, not counted</span>`,
+               <span><i style="background:var(--protein);opacity:.35"></i>faded: under ${num(gate)} kcal, not counted</span>`,
       gridLegend: `<span><i style="background:var(--met)"></i>logged</span>
                <span><i style="background:var(--some)"></i>under ${num(gate)} kcal, not counted</span>`,
       foot: "",
@@ -532,7 +533,7 @@ function bars(k, start, end) {
         const h = Math.max(1, (s.v / top) * ph - (j ? GAP : 0));
         const isTop = j === b.segs.length - 1, r = isTop ? Math.min(2, bw / 2, h) : 0;
         if (j) base -= GAP;
-        add("path", { fill: s.color,
+        add("path", { fill: s.color, "fill-opacity": s.opacity ?? 1,
           d: `M${x},${base} v${-(h - r)} q0,${-r} ${r},${-r} h${bw - 2 * r} q${r},0 ${r},${r} v${h - r} z` });
         base -= h;
       });
@@ -857,7 +858,11 @@ async function render(goal) {
 
 (async () => {
   const root = document.getElementById("goals");
-  for (const g of GOALS) root.appendChild(await render(g));
+  // One card failing to load (say, the blog feed while offline) shouldn't hide the rest.
+  for (const g of GOALS) {
+    try { root.appendChild(await render(g)); }
+    catch (e) { console.warn(`${g.name}: ${e.message}`); }
+  }
   updateFoldAll();
 })();
 </script>
