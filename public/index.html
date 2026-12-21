@@ -626,15 +626,15 @@ const KINDS = {
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
         <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">avg ${num(ytd.mmin / ytd.days)} min/day</div></div>
-        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${(ytd.strength / ytdWk).toFixed(1)} sessions/week</div></div>
+        <div class="val main"><b>${wh.s}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${(ytd.strength / ytdWk).toFixed(1)} sessions/week · ${num(ytd.smin / ytdWk)} min/week</div></div>
         <div class="val main"><b>${wh.c}</b><span>of ${wh.weeks} weeks</span><div class="prev">avg ${num(ytd.cardio / ytdWk)} min/week</div></div>
         <div class="row">This week</div>
         <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">avg ${num(wk.mmin / wk.days)} min/day · last week ${lw.mob} of 7</div></div>
-        <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">last week ${lw.strength}</div></div>
+        <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">${num(wk.smin)} min · last week ${lw.strength}</div></div>
         <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
       // A small table under the chart, one row for the period and one for the one before,
       // each goal in its own unit. A week counts against the targets; longer periods
-      // average per week, with the totals under them.
+      // average per week.
       line: (start, end) => { const x = tally(start, end);
         return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio`; },
       summary: (r, soFar) => {
@@ -643,11 +643,11 @@ const KINDS = {
           const x = tally(start, end), avg = `avg ${num(x.days ? x.mmin / x.days : 0)} min/day`;
           if (end - start < 7 * 864e5)
             return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, avg) +
-              cell(x.strength, `of ${T.strength} sessions`, x.smin ? `${num(x.smin)} min in all` : "") + cell(num(x.cardio), `of ${T.cardio} min`);
+              cell(x.strength, `of ${T.strength} sessions`, `${num(x.smin)} min`) + cell(num(x.cardio), `of ${T.cardio} min`);
           const wks = x.days / 7 || 1;
           return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, avg) +
-            cell((x.strength / wks).toFixed(1), "sessions/week", `${x.strength} in all · ${num(x.smin)} min`) +
-            cell(num(x.cardio / wks), "min/week", `${num(x.cardio)} min in all`);
+            cell((x.strength / wks).toFixed(1), "sessions/week", `avg ${num(x.smin / wks)} min/week`) +
+            cell(num(x.cardio / wks), "min/week");
         };
         return `<div class="nums" style="--cols:3">` +
           `<div></div><div class="head">mobility · days at ${T.mobility}+</div><div class="head">strength</div><div class="head">cardio</div>` +
