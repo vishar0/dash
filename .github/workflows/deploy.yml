@@ -59,17 +59,11 @@ jobs:
           done
           echo "could not push after 5 attempts"; exit 1
 
-  # Deploys whatever main holds now. Deploys are queued; a waiting one may be dropped for a
-  # newer one, which is fine because the newer one checks out the newer main.
-  deploy:
+  # Packages whatever main holds now. Runs after every sync, even one that changed nothing,
+  # so a deploy that failed earlier is fixed by the next sync.
+  build:
     needs: ingest
-    if: always() && (github.event_name != 'repository_dispatch' || (needs.ingest.result == 'success' && needs.ingest.outputs.changed == 'true'))
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    if: always() && (github.event_name != 'repository_dispatch' || needs.ingest.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -85,6 +79,18 @@ jobs:
         with:
           path: public
 
+  # Deploys are queued; a waiting one may be dropped for a newer one, which carries newer data.
+  deploy:
+    needs: build
+    if: always() && needs.build.result == 'success'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
