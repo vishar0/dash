@@ -317,7 +317,6 @@ const KINDS = {
       legend: `<span><i style="background:var(--some)"></i>under ${floor} min</span>
                <span><i style="background:var(--met)"></i>${floor}+ min</span>`,
       foot: `${(ytd.mins / 60).toFixed(1)} h since Jan 1`,
-      brief: `${ytd.sat} of ${ytd.days} days · ${ytd.met} at ${floor}+ min · this week ${wk.sat} of ${wk.days}`,
     };
   },
 
@@ -385,7 +384,6 @@ const KINDS = {
       gridLegend: `<span><i style="background:var(--met)"></i>logged</span>
                <span><i style="background:var(--some)"></i>under ${num(gate)} kcal, not counted</span>`,
       foot: "",
-      brief: `${ytd.logged} of ${ytd.days} days logged · this week ${wk.logged} of ${wk.days}`,
     };
   },
   // Wind-down: the morning check-in, one entry per night keyed by the evening:
@@ -426,7 +424,6 @@ const KINDS = {
       gridLegend: `<span><i style="background:var(--some)"></i>one of the two</span>
                    <span><i style="background:var(--met)"></i>both</span>`,
       foot: "",
-      brief: `no screens ${ytd.screens} of ${ytd.nights} nights · journaled ${ytd.journal} · this week ${wk.screens} and ${wk.journal} of ${wk.nights}`,
     };
   },
 
@@ -477,7 +474,6 @@ const KINDS = {
       legend: `<span><i style="background:var(--met)"></i>asleep (gaps are time awake)</span>`,
       gridLegend: `<span><i style="background:var(--met)"></i>asleep</span>`,
       foot: "",
-      brief: ytd.n ? `${hm(ytd.asleep)} asleep avg · ${clock(ytd.fell)}–${clock(ytd.woke)} · this week ${v(wk, x => hm(x.asleep))}` : "no sleep data yet",
     };
   },
   // Training from Watch workouts (via Health) and texted sessions: {"2027-01-03": [{"type":
@@ -662,7 +658,11 @@ const KINDS = {
       gridLegend: `<span><i style="background:var(--met)"></i>week's goal met</span>
                    <span><i style="background:var(--some)"></i>some</span>`,
       foot: "",
-      brief: `this week mobility ${wk.mob} of ${wk.days} days · strength ${wk.strength} of ${T.strength} · cardio ${num(wk.cardio)} of ${T.cardio} min`,
+      // Folded card: the period in the goals' units, short.
+      brief: (r, soFar) => { const x = tally(r.start, r.end), wks = x.days / 7 || 1;
+        return `${r.label}${soFar}: mobility ${x.mob} of ${x.days} days · ` + (r.end - r.start < 7 * 864e5
+          ? `strength ${x.strength} of ${T.strength} · cardio ${num(x.cardio)} of ${T.cardio} min`
+          : `strength ${(x.strength / wks).toFixed(1)}/week · cardio ${num(x.cardio / wks)} min/week`); },
     };
   },
 };
@@ -828,12 +828,20 @@ function yearGrid(k, start, end) {
 const FOLD_KEY = "dash-collapsed";
 const folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]"));
 const saveFolds = () => localStorage.setItem(FOLD_KEY, JSON.stringify([...folded]));
+// The one line a folded card shows. Cards with a period set it on every period change
+// (setBrief); bloodwork and body comp pass a fixed line (their latest results).
+function setBrief(el, html) {
+  el.dataset.brief = html.replace(/<[^>]+>/g, "");
+  const span = el.querySelector("h2 .brief"); if (span) span.textContent = el.dataset.brief;
+}
 function collapsible(el, goal, brief) {
+  if (brief != null) setBrief(el, brief);
   const h2 = el.querySelector("h2");
   const body = document.createElement("div"); body.className = "body";
   while (h2.nextSibling) body.appendChild(h2.nextSibling);
   el.appendChild(body);
-  h2.insertAdjacentHTML("beforeend", `<span class="brief">${brief}</span>`);
+  const span = document.createElement("span"); span.className = "brief"; span.textContent = el.dataset.brief || "";
+  h2.appendChild(span);
   el.dataset.name = goal.name;
   el.id = goal.name.replace(/\s+/g, "-");
   el.classList.toggle("collapsed", folded.has(goal.name));
@@ -1072,6 +1080,7 @@ async function renderBooks(goal) {
   const line = (start, end) => { const n = between(start, end).length; return `<b>${n}</b> ${plural(n)} finished`; };
   const show = r => {
     const soFar = r.end > today ? " so far" : "";
+    setBrief(el, `${r.label}${soFar}: ${line(r.start, r.end)}`);
     summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
     cappedList(list, between(r.start, r.end).map(b => ({ date: b.date,
@@ -1079,7 +1088,7 @@ async function renderBooks(goal) {
       `No books finished yet ${inPeriod(r)}`, goal.archive, "All books on Goodreads →");
   };
   views.push(show); show(currentRange);
-  return collapsible(el, goal, `${ytd} ${plural(ytd)} since Jan 1 · this month ${month}`);
+  return collapsible(el, goal);
 }
 
 // ---- writing card (blog feed) --------------------------------------------
@@ -1146,13 +1155,14 @@ async function renderPosts(goal) {
       strip.appendChild(c);
     }
     const soFar = r.end > today ? " so far" : "";
+    setBrief(el, `${r.label}${soFar}: ${line(r.start, r.end)}`);
     summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
     cappedList(list, postsIn(r.start, r.end).map(p => ({ date: p.date, html: `<a href="${p.url}">${p.title}</a>` })),
       `No posts yet ${inPeriod(r)}`, goal.archive, "All posts →");
   };
   views.push(show); show(currentRange);
-  return collapsible(el, goal, `${ytdMet} of ${ytdWeeks.length} weeks with a post · this week ${thisWeek ? "posted" : "not yet"}`);
+  return collapsible(el, goal);
 }
 
 // ---- body comp -------------------------------------------------------------
@@ -1352,13 +1362,14 @@ async function render(goal) {
   const view = el.querySelector(".view"), summary = el.querySelector(".summary");
   const show = r => {
     const soFar = r.end > today ? " so far" : "";
+    setBrief(el, k.brief ? k.brief(r, soFar) : `${r.label}${soFar}: ${k.line(r.start, r.end)}`);
     summary.innerHTML = k.summary ? k.summary(r, soFar) : `<div>${r.label}${soFar}: ${k.line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${k.line(...r.prev)}</div>` : "");
     el.querySelector(".legend").innerHTML = r.kind === "grid" && k.gridLegend ? k.gridLegend : k.legend;
     view.replaceChildren(k.view ? k.view(r) : r.kind === "bars" ? bars(k, r.start, r.end) : yearGrid(k, r.start, r.end));
   };
   views.push(show); show(currentRange);
-  return collapsible(el, goal, k.brief);
+  return collapsible(el, goal);
 }
 
 (async () => {
