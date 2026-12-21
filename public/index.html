@@ -218,11 +218,11 @@ applyTheme(localStorage.getItem("dash-theme") || "auto");
 //                     logged = a day with at least `logged` kcal
 //   kind "posts":     reads the blog's Atom feed; a week counts if it has a post
 const GOALS = [
-  { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 30 },
+  { kind: "minutes", name: "meditation", title: "", file: "data/meditation.json", floor: 20 },
   { kind: "winddown", name: "wind-down", title: "", file: "data/winddown.json" },
   { kind: "sleep", name: "sleep", title: "", file: "data/sleep.json" },
   { kind: "nutrition", name: "nutrition", title: "", file: "data/nutrition.json", logged: 1400 },
-  { kind: "training", name: "training", title: "", file: "data/training.json", strength: 4, cardio: 90, mobility: 15 },
+  { kind: "training", name: "training", title: "", file: "data/training.json", strength: 4, cardio: 90, mobility: 20 },
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
   { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
