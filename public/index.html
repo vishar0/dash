@@ -96,6 +96,18 @@
 
   /* range buttons */
   .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 16px 0 0; padding: 6px 0 8px; }
+  .goal { scroll-margin-top: 56px; }
+  /* Jump to a card: a column left of the page when there's room, else a row under the periods. */
+  #jump { display: flex; gap: 2px 12px; overflow-x: auto; margin-top: 8px; font-size: 12px; scrollbar-width: none; }
+  #jump a { color: var(--muted); text-decoration: none; white-space: nowrap; padding: 2px 0; }
+  #jump a:hover { color: var(--text); }
+  #jump a[aria-current="true"] { color: var(--text); font-weight: 600; }
+  @media (min-width: 1080px) {
+    #jump { position: fixed; top: 140px; left: calc(50% - 380px - 150px); width: 130px;
+      flex-direction: column; margin: 0; font-size: 13px; overflow: visible; }
+    #jump a { padding: 3px 0 3px 10px; border-left: 2px solid var(--line); }
+    #jump a[aria-current="true"] { border-left-color: var(--text); }
+  }
   .ranges { display: flex; gap: 4px; }
   .folds { display: flex; gap: 4px; margin: 0 0 6px -4px; }
   .folds button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 2px 4px; }
@@ -196,6 +208,7 @@
   <div class="controls">
     <div class="folds"><button id="fold-all">Collapse all</button></div>
     <div class="ranges" id="ranges" role="group" aria-label="Period"></div>
+    <nav id="jump" aria-label="Cards"></nav>
   </div>
   <div id="goals"></div>
 </main>
@@ -504,7 +517,14 @@ const KINDS = {
       return { weeks, s, c };
     };
     const ytd = tally(yearStart, today), wk = tally(weekStart, today), lw = tally(...lastWeek), wh = weeksHit();
-    const sessions = ws => ws.length ? ws.map(w => `${w.type} ${w.min} min`).join(" · ") : "none";
+    // "mobility 20 min", "mobility 40 min (20 + 20)", "mobility 25 min (Flexibility)": session
+    // names only when they say more than the kind does.
+    const daySum = (ws, kind) => {
+      if (!ws.length) return `${kind} none`;
+      const tot = ws.reduce((a, w) => a + w.min, 0), same = w => w.type.toLowerCase() === kind;
+      if (ws.length === 1) return `${kind} ${tot} min` + (same(ws[0]) ? "" : ` (${ws[0].type})`);
+      return `${kind} ${tot} min (${ws.map(w => (same(w) ? "" : w.type + " ") + w.min).join(" + ")})`;
+    };
     const FILL = { met: "var(--met)", some: "var(--some)" };
     const NS = "http://www.w3.org/2000/svg";
     const svgEl = (tag, attrs, parent) => {
@@ -543,7 +563,7 @@ const KINDS = {
             fill: st ? FILL[st] : "none", stroke: st ? "none" : "var(--line)", "stroke-width": 1.5,
             "stroke-dasharray": out ? "2 2" : "none" }, svg);
           if (!out) hover(svgEl("rect", { x: cx - DX / 2, y: y - RH / 2, width: DX, height: RH, fill: "transparent" }, svg),
-            `${fmtDay(d)} · mobility ${sessions(of(d, "mobility"))}`);
+            `${fmtDay(d)} · ${daySum(of(d, "mobility"), "mobility")}`);
         }
         // strength boxes: one per session, the target's worth drawn empty, extras as +N
         const n = k.x.strength, g = svgEl("g", {}, svg);
@@ -796,6 +816,7 @@ function collapsible(el, goal, brief) {
   el.appendChild(body);
   h2.insertAdjacentHTML("beforeend", `<span class="brief">${brief}</span>`);
   el.dataset.name = goal.name;
+  el.id = goal.name.replace(/\s+/g, "-");
   el.classList.toggle("collapsed", folded.has(goal.name));
   h2.addEventListener("click", () => {
     el.classList.toggle("collapsed");
@@ -1329,7 +1350,35 @@ async function render(goal) {
     catch (e) { console.warn(`${g.name}: ${e.message}`); }
   }
   updateFoldAll();
+  jumpMenu();
 })();
+
+// Side menu: one link per card. Clicking opens the card if it's folded and scrolls to it;
+// the card in view is marked. A #name in the address (vish-da.sh/#sleep) opens there.
+function jumpMenu() {
+  const nav = document.getElementById("jump"), cards = [...document.querySelectorAll(".goal")];
+  const open = el => {
+    if (el.classList.contains("collapsed")) el.querySelector("h2").click();
+    el.scrollIntoView({ behavior: "smooth" });
+    history.replaceState(null, "", "#" + el.id);
+  };
+  const links = cards.map(el => {
+    const a = document.createElement("a");
+    a.href = "#" + el.id; a.textContent = el.dataset.name;
+    a.onclick = e => { e.preventDefault(); open(el); };
+    nav.appendChild(a); return a;
+  });
+  const mark = () => {
+    // The current card is the last one whose top has passed just under the sticky bar.
+    let i = 0;
+    cards.forEach((el, j) => { if (el.getBoundingClientRect().top < 120) i = j; });
+    if (innerHeight + scrollY >= document.body.scrollHeight - 2) i = cards.length - 1;
+    links.forEach((a, j) => a.setAttribute("aria-current", j === i));
+  };
+  addEventListener("scroll", mark, { passive: true }); mark();
+  const start = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  if (start?.classList.contains("goal")) open(start);
+}
 </script>
 </body>
 </html>
