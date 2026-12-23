@@ -95,6 +95,7 @@
   .nums .head.main { color: var(--text); font-weight: 500; }
   .nums .prev { color: var(--faint); font-size: 12px; margin-top: -4px; }
   .nums .val span { color: var(--muted); font-size: 13px; margin-left: 4px; }
+  .nums .val b .tgt { color: inherit; font-size: inherit; margin: 0; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 4px; cursor: help; }
 
   /* range buttons */
   .controls { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 16px 0 0; padding: 6px 0 8px; }
@@ -239,13 +240,14 @@ const GOALS = [
   { kind: "training", name: "training", title: "", file: "data/training.json", strength: 4, cardio: 90, mobility: 20 },
   { kind: "books", name: "reading", title: "", file: "data/reading.json",
     archive: "https://www.goodreads.com/review/list/26183884-viswanath?shelf=read" },
-  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/" },
+  { kind: "posts", name: "writing", title: "", feed: "https://vishar0.github.io/feed.xml", archive: "https://vishar0.github.io/", every: 14 },
   { kind: "bloodwork", name: "bloodwork", title: "", file: "data/bloodwork.json" },
   { kind: "bodycomp", name: "body comp", title: "", file: "data/body-comp.json" },
 ];
 
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const fmtMD = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const fmtDay = d => d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const monthName = d => d.toLocaleDateString(undefined, { month: "short" });
 const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
@@ -299,14 +301,14 @@ const KINDS = {
       nums: `
         <div></div><div class="head main">Showed up</div><div class="head main">${floor} min</div>
         <div class="row">Since Jan 1</div>
-        <div class="val main"><b>${ytd.sat}</b><span>of ${ytd.days} days</span></div>
-        <div class="val main"><b>${ytd.met}</b><span>of ${ytd.days} days</span></div>
+        <div class="val main"><b>${ytd.sat} / ${ytd.days}</b><span>days</span></div>
+        <div class="val main"><b>${ytd.met} / ${ytd.days}</b><span>days</span></div>
         <div class="row">This week</div>
-        <div class="val main"><b>${wk.sat}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.sat} of 7</div></div>
+        <div class="val main"><b>${wk.sat} / ${wk.days}</b><span>days so far</span><div class="prev">last week ${lw.sat}/7</div></div>
         <div class="val main"><b>${num(wk.avg)}</b><span>min/day avg</span><div class="prev">last week ${num(lw.avg)}</div></div>`,
       line: (start, end) => {
         const t = tally(start, end);
-        return `<b>${t.sat}</b> of ${t.days} days sat · <b>${t.met}</b> at ${floor}+ · <b>${num(t.avg)}</b> min/day avg`;
+        return `<b>${t.sat}/${t.days}</b> days sat · <b>${t.met}/${t.days}</b> days at ${floor}+ min · <b>${num(t.avg)}</b> min/day avg`;
       },
       scale: { step: 30, min: 60, ref: floor, fmt: x => x ? `${x} min` : "0" },
       bar: d => {
@@ -350,18 +352,18 @@ const KINDS = {
         <div></div><div class="head main">Logged</div><div class="head">Calories</div>
         <div class="head">Protein</div><div class="head">Fiber</div><div class="head">Saturated fat</div>
         <div class="row">Since Jan 1</div>
-        <div class="val main"><b>${ytd.logged}</b><span>of ${ytd.days} days</span></div>
+        <div class="val main"><b>${ytd.logged} / ${ytd.days}</b><span>days</span></div>
         <div class="val"><b>${dash(ytd, num(ytd.kcal))}</b><span>kcal/day</span></div>
         ${MAC.map(([m, i]) => `<div class="val">${macro(ytd, m)}</div>`).join("")}
         <div class="row">This week</div>
-        <div class="val main"><b>${wk.logged}</b><span>of ${wk.days} so far</span><div class="prev">last week ${lw.logged} of 7</div></div>
+        <div class="val main"><b>${wk.logged} / ${wk.days}</b><span>days so far</span><div class="prev">last week ${lw.logged}/7</div></div>
         <div class="val"><b>${dash(wk, num(wk.kcal))}</b><span>kcal/day</span><div class="prev">last week ${dash(lw, num(lw.kcal))}</div></div>
         ${MAC.map(([m, i]) => `<div class="val">${macro(wk, m)}<div class="prev">${macroPrev(lw, m)}</div></div>`).join("")}`;
       })(),
       line: (start, end) => {
         const t = tally(start, end);
-        const avg = t.logged ? ` · <b>${num(t.kcal)}</b> kcal/day · P ${t.split[0]}% · C ${t.split[1]}% · F ${t.split[2]}%` : "";
-        return `<b>${t.logged}</b> of ${t.days} days logged${avg}`;
+        const avg = t.logged ? ` · <b>${num(t.kcal)}</b> kcal/day avg · P ${t.split[0]}% · C ${t.split[1]}% · F ${t.split[2]}%` : "";
+        return `<b>${t.logged}/${t.days}</b> days logged${avg}`;
       },
       scale: { step: 1000, min: 3000, left: 70, fmt: x => x ? `${num(x)} kcal` : "0" },
       bar: d => {
@@ -407,13 +409,13 @@ const KINDS = {
       nums: `
         <div></div><div class="head main">No screens in bed</div><div class="head main">Journaled</div>
         <div class="row">Since Jan 1</div>
-        <div class="val main"><b>${ytd.screens}</b><span>of ${ytd.nights} nights</span></div>
-        <div class="val main"><b>${ytd.journal}</b><span>of ${ytd.nights} nights</span></div>
+        <div class="val main"><b>${ytd.screens} / ${ytd.nights}</b><span>nights</span></div>
+        <div class="val main"><b>${ytd.journal} / ${ytd.nights}</b><span>nights</span></div>
         <div class="row">This week</div>
-        <div class="val main"><b>${wk.screens}</b><span>of ${wk.nights} so far</span><div class="prev">last week ${lw.screens} of 7</div></div>
-        <div class="val main"><b>${wk.journal}</b><span>of ${wk.nights} so far</span><div class="prev">last week ${lw.journal} of 7</div></div>`,
+        <div class="val main"><b>${wk.screens} / ${wk.nights}</b><span>nights so far</span><div class="prev">last week ${lw.screens}/7</div></div>
+        <div class="val main"><b>${wk.journal} / ${wk.nights}</b><span>nights so far</span><div class="prev">last week ${lw.journal}/7</div></div>`,
       line: (start, end) => { const x = tally(start, end);
-        return `<b>${x.screens}</b> of ${x.nights} nights no screens in bed · <b>${x.journal}</b> journaled`; },
+        return `<b>${x.screens}/${x.nights}</b> nights no screens in bed · <b>${x.journal}/${x.nights}</b> nights journaled`; },
       bar: d => ({ tip: tip(d) }),
       cell: d => night(d).screens && night(d).journal ? "met" : night(d).screens || night(d).journal ? "some" : "",
       view(r) {
@@ -564,7 +566,7 @@ const KINDS = {
         const sw = [];
         eachDay(w, addDays(w, 6), d => of(d, "strength").forEach(s => sw.push(`${shortDay(d)} ${s.type} ${s.min} min`)));
         svgEl("rect", { x: SX - 4, y: y - RH / 2, width: T.strength * (BW + BG) + 30, height: RH, fill: "transparent" }, g);
-        hover(g, `Week of ${shortDay(w)} · strength ${n} of ${T.strength}` + (sw.length ? ` · ${sw.join(" · ")}` : ""));
+        hover(g, `Week of ${shortDay(w)} · strength ${n}/${T.strength} sessions` + (sw.length ? ` · ${sw.join(" · ")}` : ""));
         // cardio bar toward the weekly minutes (overflow stops at the end of the track)
         const cm = k.x.cardio, cg = svgEl("g", {}, svg);
         svgEl("rect", { x: CX, y: y - 5, width: CW, height: 10, rx: 4, fill: "var(--line)" }, cg);
@@ -574,7 +576,7 @@ const KINDS = {
         const cw = [];
         eachDay(w, addDays(w, 6), d => of(d, "cardio").forEach(s => cw.push(`${shortDay(d)} ${s.type} ${s.min} min`)));
         svgEl("rect", { x: CX - 4, y: y - RH / 2, width: CW + 90, height: RH, fill: "transparent" }, cg);
-        hover(cg, `Week of ${shortDay(w)} · cardio ${num(cm)} of ${T.cardio} min` + (cw.length ? ` · ${cw.join(" · ")}` : ""));
+        hover(cg, `Week of ${shortDay(w)} · cardio ${num(cm)}/${T.cardio} min` + (cw.length ? ` · ${cw.join(" · ")}` : ""));
       });
       const wrap = document.createElement("div"); wrap.className = "chart"; wrap.appendChild(svg);
       return wrap;
@@ -601,8 +603,8 @@ const KINDS = {
           const k = week(w), st = k[kind];
           const c = svgEl("rect", { x, y, width: C, height: C, rx: 2, fill: st ? FILL[st] : "none",
             stroke: st ? "none" : "var(--line)", "stroke-width": 1.2 }, svg);
-          const what = kind === "mobility" ? `${k.x.mob} of ${k.x.days} days at ${T.mobility}+ min`
-            : kind === "strength" ? `${k.x.strength} of ${T.strength} sessions` : `${num(k.x.cardio)} of ${T.cardio} min`;
+          const what = kind === "mobility" ? `${k.x.mob}/${k.x.days} days at ${T.mobility}+ min`
+            : kind === "strength" ? `${k.x.strength}/${T.strength} sessions` : `${num(k.x.cardio)}/${T.cardio} min`;
           hover(svgEl("rect", { x: x - 1, y: y - 2, width: S, height: RH, fill: "transparent" }, svg),
             `Week of ${shortDay(w)} · ${kind} ${what}`);
         });
@@ -617,29 +619,29 @@ const KINDS = {
         <div></div><div class="head main">Mobility · daily ${T.mobility}+ min</div>
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
         <div class="row">Since Jan 1</div>
-        <div class="val main"><b>${ytd.mob}</b><span>of ${ytd.days} days</span><div class="prev">avg ${num(ytd.mmin / ytdWk)} min/week</div></div>
-        <div class="val main"><b>${(ytd.strength / ytdWk).toFixed(1)}</b><span>sessions/week avg</span><div class="prev">avg ${num(ytd.smin / ytdWk)} min/week</div></div>
+        <div class="val main"><b>${ytd.mob} / ${ytd.days}</b><span>days</span><div class="prev">${num(ytd.mmin / ytdWk)} min/week avg</div></div>
+        <div class="val main"><b>${(ytd.strength / ytdWk).toFixed(1)}</b><span>sessions/week avg</span><div class="prev">${num(ytd.smin / ytdWk)} min/week avg</div></div>
         <div class="val main"><b>${num(ytd.cardio / ytdWk)}</b><span>min/week avg</span></div>
         <div class="row">This week</div>
-        <div class="val main"><b>${wk.mob}</b><span>of ${wk.days} so far</span><div class="prev">${num(wk.mmin)} min · last week ${lw.mob} of 7</div></div>
-        <div class="val main"><b>${wk.strength}</b><span>of ${T.strength} sessions</span><div class="prev">${num(wk.smin)} min · last week ${lw.strength}</div></div>
-        <div class="val main"><b>${num(wk.cardio)}</b><span>of ${T.cardio} min</span><div class="prev">last week ${num(lw.cardio)}</div></div>`,
+        <div class="val main"><b>${wk.mob} / ${wk.days}</b><span>days so far</span><div class="prev">${num(wk.mmin)} min · last week ${lw.mob}/7</div></div>
+        <div class="val main"><b>${wk.strength} / ${T.strength}</b><span>sessions</span><div class="prev">${num(wk.smin)} min · last week ${lw.strength}/${T.strength}</div></div>
+        <div class="val main"><b>${num(wk.cardio)} / ${T.cardio}</b><span>min</span><div class="prev">last week ${num(lw.cardio)}/${T.cardio}</div></div>`,
       // A small table under the chart, one row for the period and one for the one before,
       // each goal in its own unit. A week counts against the targets; longer periods
       // average per week.
       line: (start, end) => { const x = tally(start, end);
-        return `mobility <b>${x.mob}</b> of ${x.days} days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio`; },
+        return `mobility <b>${x.mob}/${x.days}</b> days · <b>${x.strength}</b> strength sessions · <b>${num(x.cardio)}</b> min cardio`; },
       summary: (r, soFar) => {
         const cell = (b, unit, sub) => `<div class="val"><b>${b}</b><span>${unit}</span>${sub ? `<div class="prev">${sub}</div>` : ""}</div>`;
         const row = (label, start, end) => {
           const x = tally(start, end);
           if (end - start < 7 * 864e5)
-            return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, `${num(x.mmin)} min`) +
-              cell(x.strength, `of ${T.strength} sessions`, `${num(x.smin)} min`) + cell(num(x.cardio), `of ${T.cardio} min`);
+            return `<div class="row">${label}</div>` + cell(`${x.mob} / ${x.days}`, "days", `${num(x.mmin)} min`) +
+              cell(`${x.strength} / ${T.strength}`, "sessions", `${num(x.smin)} min`) + cell(`${num(x.cardio)} / ${T.cardio}`, "min");
           const wks = x.days / 7 || 1;
-          return `<div class="row">${label}</div>` + cell(x.mob, `of ${x.days} days`, `avg ${num(x.mmin / wks)} min/week`) +
-            cell((x.strength / wks).toFixed(1), "sessions/week", `avg ${num(x.smin / wks)} min/week`) +
-            cell(num(x.cardio / wks), "min/week");
+          return `<div class="row">${label}</div>` + cell(`${x.mob} / ${x.days}`, "days", `${num(x.mmin / wks)} min/week avg`) +
+            cell((x.strength / wks).toFixed(1), "sessions/week avg", `${num(x.smin / wks)} min/week avg`) +
+            cell(num(x.cardio / wks), "min/week avg");
         };
         return `<div class="nums" style="--cols:3">` +
           `<div></div><div class="head">mobility · days at ${T.mobility}+ min</div><div class="head">strength</div><div class="head">cardio</div>` +
@@ -653,9 +655,9 @@ const KINDS = {
       foot: "",
       // Folded card: the period in the goals' units, short.
       brief: r => { const x = tally(r.start, r.end), wks = x.days / 7 || 1;
-        return `mobility ${x.mob} of ${x.days} days · ` + (r.end - r.start < 7 * 864e5
-          ? `strength ${x.strength} of ${T.strength} sessions · cardio ${num(x.cardio)} of ${T.cardio} min`
-          : `strength ${(x.strength / wks).toFixed(1)} sessions/week · cardio ${num(x.cardio / wks)} min/week`); },
+        return `mobility ${x.mob}/${x.days} days · ` + (r.end - r.start < 7 * 864e5
+          ? `strength ${x.strength}/${T.strength} sessions · cardio ${num(x.cardio)}/${T.cardio} min`
+          : `strength ${(x.strength / wks).toFixed(1)} sessions/week avg · cardio ${num(x.cardio / wks)} min/week avg`); },
     };
   },
 };
@@ -1115,6 +1117,10 @@ async function renderBooks(goal) {
 }
 
 // ---- writing card (blog feed) --------------------------------------------
+// The goal is a rhythm: a post at least every goal.every days (14). The card is a clock:
+// days since the last post against that limit, reset by each post, so neither a burst of
+// posts nor block edges count. The total and the pace sit underneath. Days counted from
+// Jan 1 at the earliest: the goal starts with the year.
 async function renderPosts(goal) {
   const xml = new DOMParser().parseFromString(await (await fetch(goal.feed, { cache: "no-store" })).text(), "application/xml");
   const posts = [...xml.querySelectorAll("entry")].map(e => ({
@@ -1122,63 +1128,114 @@ async function renderPosts(goal) {
     url: e.querySelector("link")?.getAttribute("href") || "#",
     date: (() => { const d = new Date(e.querySelector("published")?.textContent); d.setHours(0, 0, 0, 0); return d; })(),
   })).sort((a, b) => b.date - a.date);
-  const weekKey = d => iso(mondayOf(d));
-  const postWeeks = new Set(posts.map(p => weekKey(p.date)));
-  // A week (Mon-Sun) belongs to the period containing its Thursday (the ISO rule),
-  // so weeks that straddle two months or years count once.
-  const weeksBetween = (start, end) => {
-    const out = [];
-    for (let d = mondayOf(start); d <= end; d = addDays(d, 7)) {
-      const thu = addDays(d, 3);
-      if (thu >= start && thu <= end) out.push(d);
-    }
-    return out;
-  };
-  const soFarWeeks = (start, end) => weeksBetween(start, end).filter(w => w <= today);
-  const ytdWeeks = soFarWeeks(yearStart, yearEnd);
-  const ytdMet = ytdWeeks.filter(w => postWeeks.has(iso(w))).length;
-  const ytdPosts = posts.filter(p => p.date >= yearStart && p.date <= today).length;
-  const thisWeek = posts.filter(p => weekKey(p.date) === iso(weekStart)).length;
-  const lastWeekPosted = postWeeks.has(iso(lastWeek[0]));
+  const N = goal.every;
+  const days = (a, b) => Math.round((b - a) / 864e5);
   const postsIn = (start, end) => posts.filter(p => p.date >= start && p.date <= end);
+  // The post (or Jan 1) the clock runs from on day d.
+  const anchor = d => { const p = posts.find(p => p.date <= d); return p && p.date > yearStart ? p.date : yearStart; };
+  const since = d => days(anchor(d), d);
+  // For the gray gaps: days since the post before day d, not counting a post on d itself, so
+  // a post that lands late is drawn as the last day of its gap (bar length = days late).
+  const before = d => { const p = posts.find(p => p.date < d); return p && p.date > yearStart ? p.date : yearStart; };
+  const late = d => days(before(d), d) > N;
+  // Posts due by a day at one every N days: the score is "22 / 25 posts".
+  const dueBy = (start, end) => Math.floor((days(start, end) + 1) / N);
+
+  const now = since(today), left = N - now, last = posts.find(p => p.date <= today);
+  const ytdPosts = postsIn(yearStart, today).length, ytdDue = dueBy(yearStart, today);
+  const clock = left >= 0
+    ? `<b>${left}</b><span>day${left === 1 ? "" : "s"} left</span>`
+    : `<b>${-left}</b><span>day${left === -1 ? "" : "s"} overdue</span>`;
+  const lastLine = last && last.date >= yearStart ? `last post ${now === 0 ? "today" : now === 1 ? "yesterday" : `${now} days ago`}` : "no post yet this year";
+  // Posts in a period, against the posts due in it for periods of 4 weeks or more.
   const line = (start, end) => {
-    const wks = soFarWeeks(start, end);
-    const met = wks.filter(w => postWeeks.has(iso(w))).length;
-    return `<b>${met}</b> of ${wks.length} week${wks.length === 1 ? "" : "s"} with a post · <b>${postsIn(start, end).length}</b> posts`;
+    const e = end > today ? today : end, n = postsIn(start, e).length;
+    return days(start, e) + 1 >= 28 ? `<b>${n}/${dueBy(start, e)}</b> posts · target 1 every 2 weeks` : `<b>${n}</b> post${n === 1 ? "" : "s"}`;
   };
 
   const el = document.createElement("section");
   el.className = "goal";
   el.innerHTML = `
     <h2>${goal.title || goal.name}</h2>
-    <div class="nums" style="--cols:2">
-      <div></div><div class="head main">Weeks with a post</div><div class="head">Posts</div>
+    <div class="nums" style="--cols:1">
+      <div></div><div class="head main">A post every ${N} days</div>
       <div class="row">Since Jan 1</div>
-      <div class="val main"><b>${ytdMet}</b><span>of ${ytdWeeks.length} weeks</span></div>
-      <div class="val"><b>${ytdPosts}</b><span>posts</span></div>
-      <div class="row">This week</div>
-      <div class="val main"><b>${thisWeek ? "Yes" : "Not yet"}</b><div class="prev">last week ${lastWeekPosted ? "yes" : "no"}</div></div>
-      <div class="val"><b>${thisWeek}</b><span>posts</span></div>
+      <div class="val main"><b>${ytdPosts} / <span class="tgt" title="Target by today: ${ytdDue} posts, one every ${N} days since Jan 1">${ytdDue}</span></b><span>posts</span><div class="prev">target by today: 1 every 2 weeks</div></div>
+      <div class="row">Now</div>
+      <div class="val main">${clock}<div class="prev">${lastLine}</div></div>
     </div>
-    <div class="weeks"></div>
+    <div class="view"></div>
     <div class="summary"></div>
-    <div class="foot"><div class="legend"><span><i style="background:var(--met)"></i>week with a post</span></div></div>
+    <div class="foot"><div class="legend"><span><i class="dot on"></i>post</span><span><i style="background:var(--some)"></i>gap over ${N} days</span></div></div>
     <ul class="posts"></ul>`;
-  const strip = el.querySelector(".weeks");
-  const summary = el.querySelector(".summary"), list = el.querySelector(".posts");
-  const show = r => {
-    strip.replaceChildren();
-    strip.classList.toggle("year", r.kind === "grid");
-    for (const w of weeksBetween(r.start, r.end)) {
-      const c = document.createElement("div"); c.className = "cell wk";
-      if (w > today) c.classList.add("future");
-      else if (postWeeks.has(iso(w))) c.classList.add("met");
-      const n = posts.filter(p => weekKey(p.date) === iso(w)).length;
-      if (w <= today) hover(c, `Week of ${w.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${n ? n + " post" + (n > 1 ? "s" : "") : "no post"}`);
-      strip.appendChild(c);
+  const view = el.querySelector(".view"), summary = el.querySelector(".summary"), list = el.querySelector(".posts");
+
+  // Timeline over the period: one dot per post, gray where the clock ran past the limit.
+  const NS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [a, v] of Object.entries(attrs)) e.setAttribute(a, v);
+    parent?.appendChild(e); return e;
+  };
+  const timeline = r => {
+    const W = 720, L = 4, R = 716, Y = 26, H = 52, span = days(r.start, r.end) + 1;
+    const x = d => L + (days(r.start, d) + 0.5) / span * (R - L);
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "posts over the period; gray where more than the limit passed without a post" });
+    // month boundaries: a faint tick at each month start, the month's name centered in its stretch
+    if (span > 40) {
+      for (let m = new Date(r.start.getFullYear(), r.start.getMonth(), 1); m <= r.end; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) {
+        const a = m < r.start ? r.start : m, next = new Date(m.getFullYear(), m.getMonth() + 1, 1), b = next > r.end ? addDays(r.end, 1) : next;
+        const xa = L + days(r.start, a) / span * (R - L), xb = L + days(r.start, b) / span * (R - L);
+        if (m >= r.start && m > r.start) svgEl("line", { x1: xa, x2: xa, y1: Y - 14, y2: Y + 14, stroke: "var(--line)" }, svg);
+        const t = svgEl("text", { x: (xa + xb) / 2, y: H - 2, "font-size": 11, fill: "var(--muted)", "text-anchor": "middle" }, svg);
+        t.textContent = monthName(m);
+      }
     }
+    svgEl("line", { x1: L, x2: R, y1: Y, y2: Y, stroke: "var(--line)", "stroke-width": 2 }, svg);
+    // overdue runs
+    let run = null;
+    const flush = () => {
+      if (!run) return;
+      const x0 = x(run[0]) - (R - L) / span / 2, x1 = x(run[1]) + (R - L) / span / 2;
+      const b = svgEl("rect", { x: x0, y: Y - 5, width: Math.max(2, x1 - x0), height: 10, rx: 3, fill: "var(--some)" }, svg);
+      // Describe the whole gap: from the post (or Jan 1) before it to the post that ended it,
+      // or to today if it's still open. "Late" counts from the due date to that post.
+      const from = before(run[0]), next = [...posts].reverse().find(p => p.date >= run[1]);
+      const to = next ? next.date : today, len = days(from, to), late = len - N;
+      const fromText = from > yearStart || posts.some(p => +p.date === +from) ? fmtMD(from) : "Jan 1";
+      hover(b, next
+        ? `${fromText} → ${fmtMD(to)}: ${len} days between posts, ${late} day${late === 1 ? "" : "s"} late`
+        : `Since ${fromText}: ${len} days without a post, ${late} day${late === 1 ? "" : "s"} overdue`);
+      run = null;
+    };
+    eachDay(r.start, r.end, d => { if (late(d)) run = run ? [run[0], d] : [d, d]; else flush(); });
+    flush();
+    // today marker and the date the next post is due
+    if (today >= r.start && today <= r.end)
+      svgEl("line", { x1: x(today), x2: x(today), y1: Y - 12, y2: Y + 12, stroke: "var(--faint)", "stroke-dasharray": "2 2" }, svg);
+    const due = addDays(anchor(today), N);
+    if (left >= 0 && due >= r.start && due <= r.end) {
+      const g = svgEl("g", {}, svg);
+      svgEl("circle", { cx: x(due), cy: Y, r: 6, fill: "none", stroke: "var(--met)", "stroke-width": 1.5, "stroke-dasharray": "2 2" }, g);
+      hover(g, `Next post due ${fmtMD(due)}`);
+    }
+    for (const p of postsIn(r.start, r.end)) {
+      const g = svgEl("g", {}, svg);
+      svgEl("circle", { cx: x(p.date), cy: Y, r: 6, fill: "var(--met)", stroke: "var(--bg)", "stroke-width": 2 }, g);
+      hover(g, `${fmtMD(p.date)} · ${p.title}`);
+    }
+    // date labels: start and end of the period, and the first of each month inside it
+    const lab = (d, anchorPos) => { const t = svgEl("text", { x: x(d), y: H - 2, "font-size": 11, fill: "var(--muted)", "text-anchor": anchorPos }, svg);
+      t.textContent = d.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+    if (span <= 40) { lab(r.start, "start"); lab(r.end, "end"); }
+    const wrap = document.createElement("div"); wrap.className = "chart"; wrap.appendChild(svg);
+    return wrap;
+  };
+
+  const show = r => {
+    view.replaceChildren(timeline(r));
     const soFar = r.end > today ? " so far" : "";
-    setBrief(el, line(r.start, r.end));
+    setBrief(el, (left >= 0 ? `next post due in ${left} day${left === 1 ? "" : "s"}` : `${-left} days overdue`) + ` · ${line(r.start, r.end)}`);
     summary.innerHTML = `<div>${r.label}${soFar}: ${line(r.start, r.end)}</div>` +
       (r.prev ? `<div class="prev">Last ${r.name}: ${line(...r.prev)}</div>` : "");
     cappedList(list, postsIn(r.start, r.end).map(p => ({ date: p.date, html: `<a href="${p.url}">${p.title}</a>` })),
