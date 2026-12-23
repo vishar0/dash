@@ -15,6 +15,14 @@
     "min": 20,
     "source": "manual"
    }
+  ],
+  "2026-12-23": [
+   {
+    "type": "Bodyweight Warrior Base Flex 2",
+    "kind": "mobility",
+    "min": 20,
+    "source": "manual"
+   }
   ]
  }
 }
