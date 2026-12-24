@@ -23,6 +23,14 @@
     "min": 20,
     "source": "manual"
    }
+  ],
+  "2026-12-24": [
+   {
+    "type": "Mobility - BW Warrior Pike Daily 1",
+    "kind": "mobility",
+    "min": 20,
+    "source": "manual"
+   }
   ]
  }
 }
