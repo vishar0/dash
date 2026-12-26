@@ -39,6 +39,14 @@
     "min": 20,
     "source": "manual"
    }
+  ],
+  "2026-12-26": [
+   {
+    "type": "BW Warrior Flexi-5 Daily",
+    "kind": "mobility",
+    "min": 20,
+    "source": "manual"
+   }
   ]
  }
 }
