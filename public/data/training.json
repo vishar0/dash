@@ -31,6 +31,14 @@
     "min": 20,
     "source": "manual"
    }
+  ],
+  "2026-12-25": [
+   {
+    "type": "BW Warrior Base Daily Flex 1",
+    "kind": "mobility",
+    "min": 20,
+    "source": "manual"
+   }
   ]
  }
 }
