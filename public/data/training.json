@@ -47,6 +47,14 @@
     "min": 20,
     "source": "manual"
    }
+  ],
+  "2026-12-27": [
+   {
+    "type": "BW Warrior Hamstring Daily 1",
+    "kind": "mobility",
+    "min": 20,
+    "source": "manual"
+   }
   ]
  }
 }
