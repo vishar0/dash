@@ -260,20 +260,34 @@ const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
 const num = v => Math.round(v).toLocaleString();
 
 const today = new Date(); today.setHours(0, 0, 0, 0);
-const yearStart = new Date(today.getFullYear(), 0, 1);
-const yearEnd = new Date(today.getFullYear(), 11, 31);
-const Y = today.getFullYear(), M = today.getMonth(), q = Math.floor(M / 3);
+const fmtSpan = (a, b) => a.getMonth() === b.getMonth()
+  ? `${monthName(a)} ${a.getDate()}–${b.getDate()}` : `${monthName(a)} ${a.getDate()}–${monthName(b)} ${b.getDate()}`;
+
+// Periods are whole weeks, Monday to Sunday, so weekly goals always cover full weeks.
+// A month, quarter or year is stretched to the weeks whose Thursday falls in it, i.e. a week
+// belongs where most of its days are (the ISO rule). It starts on the Monday of the week with
+// the 4th in it: January 2027 runs Jan 4-31, February Feb 1-28, March Mar 1-28, and
+// 2027 runs Jan 4, 2027 to Jan 2, 2028. Jan 1-3, 2027 belong to December 2026.
 const weekStart = mondayOf(today);
 const lastWeek = [addDays(weekStart, -7), addDays(weekStart, -1)];
+const startOf = (y, m) => mondayOf(new Date(y, m, 4));            // month m of year y (m may overflow)
+const span = (y, m, n) => [startOf(y, m), addDays(startOf(y, m + n), -1)];   // n months from m
+const thu = addDays(weekStart, 3);
+const WY = thu.getFullYear(), M = thu.getMonth(), q = Math.floor(M / 3);
+const [yearStart, yearEnd] = span(WY, 0, 12);
+const month = span(WY, M, 1), quarter = span(WY, q * 3, 3);
+// "Since Jan 4"; with the year when the year starts in December ("Since Dec 29, 2025").
+const startLabel = yearStart.getFullYear() === WY ? fmtMD(yearStart) : `${fmtMD(yearStart)}, ${yearStart.getFullYear()}`;
+const monthFull = new Date(WY, M, 1).toLocaleDateString(undefined, { month: "long" });
 
-// Calendar periods. `prev` is the same period one step back, for comparison.
+// `prev` is the same period one step back, for comparison. `button` is the period button's text.
 const RANGES = [
-  { label: "This week", name: "week", kind: "bars", start: weekStart, end: addDays(weekStart, 6), prev: lastWeek },
-  { label: "This month", name: "month", kind: "bars", start: new Date(Y, M, 1), end: new Date(Y, M + 1, 0),
-    prev: [new Date(Y, M - 1, 1), new Date(Y, M, 0)] },
-  { label: `Q${q + 1}`, name: "quarter", kind: "bars", start: new Date(Y, q * 3, 1), end: new Date(Y, q * 3 + 3, 0),
-    prev: [new Date(Y, q * 3 - 3, 1), new Date(Y, q * 3, 0)] },
-  { label: String(Y), name: "year", kind: "grid", start: yearStart, end: yearEnd },
+  { label: "This week", button: "This week", name: "week", kind: "bars", start: weekStart, end: addDays(weekStart, 6), prev: lastWeek },
+  { label: `${monthFull} (${fmtSpan(...month)})`, button: "This month", name: "month", kind: "bars",
+    start: month[0], end: month[1], prev: span(WY, M - 1, 1) },
+  { label: `Q${q + 1} (${fmtSpan(...quarter)})`, button: `Q${q + 1}`, name: "quarter", kind: "bars",
+    start: quarter[0], end: quarter[1], prev: span(WY, q * 3 - 3, 3) },
+  { label: String(WY), button: String(WY), name: "year", kind: "grid", start: yearStart, end: yearEnd },
 ];
 
 // Calls f for each day from start to end, stopping at today.
@@ -306,7 +320,7 @@ const KINDS = {
       cols: 2,
       nums: `
         <div></div><div class="head main">Showed up</div><div class="head main">${floor} min</div>
-        <div class="row">Since Jan 1</div>
+        <div class="row">Since ${startLabel}</div>
         <div class="val main"><b>${ytd.sat} / ${ytd.days}</b><span>days</span></div>
         <div class="val main"><b>${ytd.met} / ${ytd.days}</b><span>days</span></div>
         <div class="row">This week</div>
@@ -325,7 +339,7 @@ const KINDS = {
       cell: d => { const x = v(d); return x >= floor ? "met" : x > 0 ? "some" : ""; },
       legend: `<span><i style="background:var(--some)"></i>under ${floor} min</span>
                <span><i style="background:var(--met)"></i>${floor}+ min</span>`,
-      foot: `${(ytd.mins / 60).toFixed(1)} h since Jan 1`,
+      foot: `${(ytd.mins / 60).toFixed(1)} h since ${startLabel}`,
     };
   },
 
@@ -357,7 +371,7 @@ const KINDS = {
         return `
         <div></div><div class="head main">Logged</div><div class="head">Calories</div>
         <div class="head">Protein</div><div class="head">Fiber</div><div class="head">Saturated fat</div>
-        <div class="row">Since Jan 1</div>
+        <div class="row">Since ${startLabel}</div>
         <div class="val main"><b>${ytd.logged} / ${ytd.days}</b><span>days</span></div>
         <div class="val"><b>${dash(ytd, num(ytd.kcal))}</b><span>kcal/day</span></div>
         ${MAC.map(([m, i]) => `<div class="val">${macro(ytd, m)}</div>`).join("")}
@@ -414,7 +428,7 @@ const KINDS = {
       cols: 2,
       nums: `
         <div></div><div class="head main">No screens in bed</div><div class="head main">Journaled</div>
-        <div class="row">Since Jan 1</div>
+        <div class="row">Since ${startLabel}</div>
         <div class="val main"><b>${ytd.screens} / ${ytd.nights}</b><span>nights</span></div>
         <div class="val main"><b>${ytd.journal} / ${ytd.nights}</b><span>nights</span></div>
         <div class="row">This week</div>
@@ -465,7 +479,7 @@ const KINDS = {
       cols: 3,
       nums: `
         <div></div><div class="head">Asleep</div><div class="head">Fell asleep</div><div class="head">Woke up</div>
-        <div class="row">Since Jan 1</div>
+        <div class="row">Since ${startLabel}</div>
         <div class="val"><b>${v(ytd, x => hm(x.asleep))}</b><span>avg</span></div>
         <div class="val"><b>${v(ytd, x => clock(x.fell))}</b><span>avg</span></div>
         <div class="val"><b>${v(ytd, x => clock(x.woke))}</b><span>avg</span></div>
@@ -505,7 +519,7 @@ const KINDS = {
       return { days, strength, smin, cardio, csess, mob, mobAny, mmin, all };
     };
     // A week's state per goal: "met", "some" or "" (nothing). Mobility is met when every
-    // day of the week so far (from Jan 1) had goal.mobility+ minutes.
+    // day of the week so far (from the year's first day) had goal.mobility+ minutes.
     const week = w => {
       const x = tally(w < yearStart ? yearStart : w, addDays(w, 6));
       return { x,
@@ -624,7 +638,7 @@ const KINDS = {
       nums: `
         <div></div><div class="head main">Mobility · daily ${T.mobility}+ min</div>
         <div class="head main">Strength · ${T.strength}×/week</div><div class="head main">Cardio · ${T.cardio} min/week</div>
-        <div class="row">Since Jan 1</div>
+        <div class="row">Since ${startLabel}</div>
         <div class="val main"><b>${ytd.mob} / ${ytd.days}</b><span>days</span><div class="prev">${num(ytd.mmin / ytdWk)} min/week avg</div></div>
         <div class="val main"><b>${(ytd.strength / ytdWk).toFixed(1)}</b><span>sessions/week avg</span><div class="prev">${num(ytd.smin / ytdWk)} min/week avg</div></div>
         <div class="val main"><b>${num(ytd.cardio / ytdWk)}</b><span>min/week avg</span></div>
@@ -893,7 +907,7 @@ function pickRange(r) {
   sepifyAll();
 }
 for (const r of RANGES) {
-  const b = document.createElement("button"); b.textContent = r.label; b.dataset.range = r.name;
+  const b = document.createElement("button"); b.textContent = r.button; b.title = r.name === "year" ? `${fmtMD(r.start)}, ${r.start.getFullYear()}–${fmtMD(r.end)}, ${r.end.getFullYear()}` : fmtSpan(r.start, r.end); b.dataset.range = r.name;
   b.setAttribute("aria-pressed", r === currentRange);
   b.onclick = () => pickRange(r); rangeBar.appendChild(b);
 }
@@ -1102,9 +1116,8 @@ async function renderBooks(goal) {
     const [y, m, d] = b.read.split("-").map(Number); return { ...b, date: new Date(y, m - 1, d) };
   });
   const between = (start, end) => books.filter(b => b.date >= start && b.date <= end);
-  const monthStart = new Date(Y, M, 1);
-  const ytd = between(yearStart, today).length, month = between(monthStart, today).length;
-  const lastMonth = between(new Date(Y, M - 1, 1), new Date(Y, M, 0)).length;
+  const ytd = between(yearStart, today).length, thisMonth = between(month[0], today).length;
+  const lastMonth = between(...span(WY, M - 1, 1)).length;
   const plural = n => `book${n === 1 ? "" : "s"}`;
 
   const el = document.createElement("section");
@@ -1113,10 +1126,10 @@ async function renderBooks(goal) {
     <h2>${goal.title || goal.name}</h2>
     <div class="nums" style="--cols:1">
       <div></div><div class="head main">Books finished</div>
-      <div class="row">Since Jan 1</div>
+      <div class="row">Since ${startLabel}</div>
       <div class="val main"><b>${ytd}</b><span>${plural(ytd)}</span></div>
       <div class="row">This month</div>
-      <div class="val main"><b>${month}</b><span>${plural(month)}</span><div class="prev">last month ${lastMonth}</div></div>
+      <div class="val main"><b>${thisMonth}</b><span>${plural(thisMonth)}</span><div class="prev">last month ${lastMonth}</div></div>
     </div>
     <div class="summary" style="margin-top:28px"></div>
     <ul class="posts books"></ul>`;
@@ -1139,7 +1152,7 @@ async function renderBooks(goal) {
 // The goal is a rhythm: a post at least every goal.every days (14). The card is a clock:
 // days since the last post against that limit, reset by each post, so neither a burst of
 // posts nor block edges count. The total and the pace sit underneath. Days counted from
-// Jan 1 at the earliest: the goal starts with the year.
+// The year's first day at the earliest: the goal starts with the year.
 async function renderPosts(goal) {
   const xml = new DOMParser().parseFromString(await (await fetch(goal.feed, { cache: "no-store" })).text(), "application/xml");
   const posts = [...xml.querySelectorAll("entry")].map(e => ({
@@ -1150,7 +1163,7 @@ async function renderPosts(goal) {
   const N = goal.every;
   const days = (a, b) => Math.round((b - a) / 864e5);
   const postsIn = (start, end) => posts.filter(p => p.date >= start && p.date <= end);
-  // The post (or Jan 1) the clock runs from on day d.
+  // The post (or the year's first day) the clock runs from on day d.
   const anchor = d => { const p = posts.find(p => p.date <= d); return p && p.date > yearStart ? p.date : yearStart; };
   const since = d => days(anchor(d), d);
   // For the gray gaps: days since the post before day d, not counting a post on d itself, so
@@ -1178,8 +1191,8 @@ async function renderPosts(goal) {
     <h2>${goal.title || goal.name}</h2>
     <div class="nums" style="--cols:1">
       <div></div><div class="head main">A post every ${N} days</div>
-      <div class="row">Since Jan 1</div>
-      <div class="val main"><b>${ytdPosts} / <span class="tgt" title="Target by today: ${ytdDue} posts, one every ${N} days since Jan 1">${ytdDue}</span></b><span>posts</span><div class="prev">target by today: 1 every 2 weeks</div></div>
+      <div class="row">Since ${startLabel}</div>
+      <div class="val main"><b>${ytdPosts} / <span class="tgt" title="Target by today: ${ytdDue} posts, one every ${N} days since ${startLabel}">${ytdDue}</span></b><span>posts</span><div class="prev">target by today: 1 every 2 weeks</div></div>
       <div class="row">Now</div>
       <div class="val main">${clock}<div class="prev">${lastLine}</div></div>
     </div>
@@ -1217,11 +1230,11 @@ async function renderPosts(goal) {
       if (!run) return;
       const x0 = x(run[0]) - (R - L) / span / 2, x1 = x(run[1]) + (R - L) / span / 2;
       const b = svgEl("rect", { x: x0, y: Y - 5, width: Math.max(2, x1 - x0), height: 10, rx: 3, fill: "var(--some)" }, svg);
-      // Describe the whole gap: from the post (or Jan 1) before it to the post that ended it,
+      // Describe the whole gap: from the post (or the year's first day) before it to the post that ended it,
       // or to today if it's still open. "Late" counts from the due date to that post.
       const from = before(run[0]), next = [...posts].reverse().find(p => p.date >= run[1]);
       const to = next ? next.date : today, len = days(from, to), late = len - N;
-      const fromText = from > yearStart || posts.some(p => +p.date === +from) ? fmtMD(from) : "Jan 1";
+      const fromText = from > yearStart || posts.some(p => +p.date === +from) ? fmtMD(from) : startLabel;
       hover(b, next
         ? `${fromText} → ${fmtMD(to)}: ${len} days between posts, ${late} day${late === 1 ? "" : "s"} late`
         : `Since ${fromText}: ${len} days without a post, ${late} day${late === 1 ? "" : "s"} overdue`);
